@@ -41,6 +41,18 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ---
 
+## v0.10.2
+
+**Date:** 2026-11-30
+**Previous release:** v0.10.1
+
+### Changed
+
+- The container contract (0.8), the schemas, the fixtures and the reference adapters and their pins are unchanged; the images of this release are built from the same Dockerfiles as those of v0.10.1.
+- `own/go-ocpp`, the adapter of OT Fabric's own stack, builds against go-ocpp v0.6.0 (was v0.4.1 in v0.10.1, then v0.5.0 on `main`). go-ocpp v0.6.0 is its release for otfabric/engineering policy 1.7: a message authorizer and decision observer (not used by the adapter), callback panics recovered by the library, typed errors for refused connections, and a random `SessionID` per client connection (it was empty), which the adapter's frame tracker now keys a client connection's last frame by. Its events are unchanged. The `ocpp-interop-otfabric` image is not part of this release (`own/go-ocpp/README.md`); its workflow builds it from the latest go-ocpp release.
+
+---
+
 ## v0.10.1
 
 **Date:** 2026-11-16
