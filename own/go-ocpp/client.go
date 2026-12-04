@@ -164,10 +164,17 @@ type connectOptions struct {
 func connectStation(url, station string, e *endpoint, opts connectOptions, connectTimeout time.Duration) (*stationConn, error) {
 	vi := versions[e.version]
 	conn := &stationConn{closed: make(chan struct{})}
+	// go-ocpp (v0.7.0) reports OnConnect after the client's lock is released:
+	// on the goroutine of Connect before it returns, unless a report is already
+	// running on another goroutine (after a connection lost at once), which
+	// then reports it. Connect waits for it below.
+	reported := make(chan struct{})
+	var reportOnce sync.Once
 	m := &metrics{t: e.tracker, connected: func(info ocpp.ConnInfo) {
 		conn.mu.Lock()
 		conn.compression = info.Compression
 		conn.mu.Unlock()
+		reportOnce.Do(func() { close(reported) })
 	}, disconnected: func(_ ocpp.ConnInfo, err error) {
 		conn.once.Do(func() {
 			conn.mu.Lock()
@@ -208,7 +215,18 @@ func connectStation(url, station string, e *endpoint, opts connectOptions, conne
 		c.Close()
 		return nil, err
 	}
+	awaitReport(ctx, reported)
 	return conn, nil
+}
+
+// awaitReport waits until reported is closed or ctx ends: a Connect that
+// returned nil has recorded its OnConnect, which comes unless a callback does
+// not return.
+func awaitReport(ctx context.Context, reported <-chan struct{}) {
+	select {
+	case <-reported:
+	case <-ctx.Done():
+	}
 }
 
 func clientRun(version, fullURL, station string, fx *fixture, opts connectOptions, connectTimeout time.Duration,

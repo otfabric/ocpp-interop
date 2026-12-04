@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 	"os"
@@ -252,4 +253,15 @@ func TestCompressionReported(t *testing.T) {
 		conn.client.Close()
 		_ = srv.Close()
 	}
+}
+
+// TestAwaitReport: connectStation waits for go-ocpp's OnConnect, which since
+// v0.7.0 may come after Connect returned, or for the end of its context.
+func TestAwaitReport(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	awaitReport(ctx, make(chan struct{})) // not reported: the context ends the wait
+	reported := make(chan struct{})
+	go close(reported)
+	awaitReport(context.Background(), reported)
 }

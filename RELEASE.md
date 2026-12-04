@@ -50,8 +50,9 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 - **`lorenzodonini` adapter on Go 1.26:** its `go.mod` declares `go 1.26.0` (was `go 1.23`), the organisation's minimum since otfabric/engineering policy 1.9. The image is built with the same `golang:1.27.2-trixie` as before and the ocpp-go pin (v0.19.0) is unchanged, but the binary no longer carries the Go 1.23 compatibility defaults of `GODEBUG`. It now runs with the toolchain's current defaults, for example: its TLS offers the hybrid key exchanges X25519MLKEM768 (`tlsmlkem`), SecP256r1MLKEM768 and SecP384r1MLKEM1024 (`tlssecpmlkem`), refuses SHA-1 signature algorithms in TLS 1.2 (`tlssha1`) and RSA keys below 1024 bits (`rsa1024min`), and x509 verification applies certificate policies (`x509usepolicies`). The adapter's tests, TLS included, pass.
 - The engineering policy pin moves to otfabric/engineering policy 1.9.
+- `own/go-ocpp`, the adapter of OT Fabric's own stack, builds against go-ocpp v0.7.1 (was v0.6.0), which fixes [GHSA-vhgf-h95f-9v25](https://github.com/otfabric/go-ocpp/security/advisories/GHSA-vhgf-h95f-9v25). go-ocpp v0.7.0 reports the client's `Metrics.OnConnect` after the client's lock is released, possibly after `Connect` returned (its `### Breaking`); the adapter's station took `connection-opened`'s `compression` from it, and now waits for it after `Connect`, within `--connect-timeout-ms`, so that the value cannot be reported before go-ocpp has given it. The adapter's CSMS counts the stations being authenticated, and runs the TLS handshakes of security profiles 2 and 3 itself, against go-ocpp's default limit of 10000 stations (an eighth of it per source address); the adapter's authenticator answers at once. Its events are unchanged. As before, the `ocpp-interop-otfabric` image is not part of this release (`own/go-ocpp/README.md`); its workflow builds it from the latest go-ocpp release.
 
-The container contract (0.8), the schemas, the fixtures and the other adapters and their pins do not change.
+The container contract (0.8), the schemas, the fixtures and the reference adapters other than `lorenzodonini`, and their pins, do not change.
 
 ---
 
