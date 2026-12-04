@@ -41,6 +41,20 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ---
 
+## v0.10.3
+
+**Date:** 2026-12-04
+**Previous release:** v0.10.2
+
+### Changed
+
+- **`lorenzodonini` adapter on Go 1.26:** its `go.mod` declares `go 1.26.0` (was `go 1.23`), the organisation's minimum since otfabric/engineering policy 1.9. The image is built with the same `golang:1.27.2-trixie` as before and the ocpp-go pin (v0.19.0) is unchanged, but the binary no longer carries the Go 1.23 compatibility defaults of `GODEBUG`. It now runs with the toolchain's current defaults, for example: its TLS offers the hybrid key exchanges X25519MLKEM768 (`tlsmlkem`), SecP256r1MLKEM768 and SecP384r1MLKEM1024 (`tlssecpmlkem`), refuses SHA-1 signature algorithms in TLS 1.2 (`tlssha1`) and RSA keys below 1024 bits (`rsa1024min`), and x509 verification applies certificate policies (`x509usepolicies`). The adapter's tests, TLS included, pass.
+- The engineering policy pin moves to otfabric/engineering policy 1.9.
+
+The container contract (0.8), the schemas, the fixtures and the other adapters and their pins do not change.
+
+---
+
 ## v0.10.2
 
 **Date:** 2026-11-30
