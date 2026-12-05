@@ -41,6 +41,24 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ---
 
+## v0.10.4
+
+**Date:** 2026-12-05
+**Previous release:** v0.10.3
+
+### Changed
+
+- `own/go-ocpp` (the adapter for OT Fabric's own stack) now builds against go-ocpp v0.8.1 instead of v0.7.1. This fixes [GHSA-wfm2-h5ch-8ph7](https://github.com/otfabric/go-ocpp/security/advisories/GHSA-wfm2-h5ch-8ph7), which was fixed in go-ocpp v0.8.0.
+  - go-ocpp v0.8.0 (its `### Breaking`) delivers the frame observer, metrics and log records from a bounded queue instead of on the connection's goroutine. The adapter's frame tracker turns frames into events (`call-received`, `call-result` and the like), so these events can now come slightly after the call or close that caused them. The result documents do not depend on the queue: they take the payload as sent from the call interceptor, which still runs on the caller's goroutine.
+  - On the CSMS side, go-ocpp's `Shutdown` now waits for the session handlers within its context. The adapter's handlers report `connection-opened` and `connection-closed` and return at once.
+  - The adapter does not use the message authorizer or `AfterResponse`, which v0.8.1 and v0.8.0 also change.
+  - The own image was validated against the references of v0.10.3 by the `Own stack (go-ocpp)` workflow on the bump branch.
+  - As before, the `ocpp-interop-otfabric` image is not part of this release (`own/go-ocpp/README.md`). Its workflow builds it from the latest go-ocpp release.
+
+The container contract (0.8), the schemas, the fixtures, the reference adapters and their pins do not change.
+
+---
+
 ## v0.10.3
 
 **Date:** 2026-12-04
