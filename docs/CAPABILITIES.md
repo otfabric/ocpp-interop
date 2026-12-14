@@ -55,13 +55,13 @@ counted apart (below).
 
 DataTransfer goes both ways and is counted in each direction. The pinned
 releases of Java-OCA-OCPP (v2.0) and ocpp-go (v0.19.0) have a request and a
-response type for every 1.6 and 2.0.1 action; ocpp 2.1.0 has one for every
+response type for every 1.6 and 2.0.1 action; ocpp 2.2.0 has one for every
 action of the three versions except NotifyPeriodicEventStream.
 
 Not declared by mobilityhouse, in OCPP 2.1 (the station's 37 actions less
 these two):
 
-- BatterySwap, by the station: ocpp 2.1.0 cannot send it (it writes the
+- BatterySwap, by the station: ocpp 2.2.0 cannot send it (it writes the
   battery fields `soC` and `soH` as `SoC` and `soh`). The CSMS handles it
   (since v0.4.1): the everest station sends it.
 - NotifyPeriodicEventStream: a SEND

@@ -26,11 +26,11 @@ implementations:
     upstream: "The Mobility House ocpp"
     repository: "https://github.com/mobilityhouse/ocpp"
     artifact: "pypi:ocpp"
-    version: "2.1.0"             # 2025-07-16; the PyPI wheel is the tree of git tag 2.1.0
-    revision: "91f4f89140a2198dc5a300cfea88d947ac91ae28"
+    version: "2.2.0"             # 2026-11-28; the PyPI wheel is the tree of git tag 2.2.0
+    revision: "b141ce5e6ab8cac949f2304238d29805ed110e87"
     lock: "adapters/mobilityhouse/requirements.txt"   # every package by version and sha256
     transport: "websockets 17.2"   # the ocpp package has no transport of its own
-    latest: "2.1.0"              # master has commits after it (last seen 2026-10-04)
+    latest: "2.2.0"              # master is at the tag (last seen 2026-12-14)
     license: "MIT"               # its bundled OCA JSON schemas are CC BY-ND 4.0, used unmodified
     language: "Python"
     independent_engine: true
@@ -38,9 +38,10 @@ implementations:
     versions_verified: ["1.6", "2.0.1", "2.1"]   # by the self-tests (scripts/smoke.sh, scripts/interop.sh)
     versions_claimed: ["1.6", "2.0.1", "2.1"]
     note: >-
-      The README names 1.6 and 2.0.1 only; the ocpp/v21 package (since
-      2.1.0) is verified by the self-tests, with two upstream defects
-      (tests/known-bugs.tsv, docs/COMPATIBILITY.md). It knows the OCPP-J
+      The README names 2.1 since 2.2.0; the ocpp/v21 package (since
+      2.1.0) is verified by the self-tests. Two upstream defects remain
+      (tests/known-bugs.tsv, docs/COMPATIBILITY.md); the third, no
+      NotImplemented in 2.1, is fixed in 2.2.0. It knows the OCPP-J
       message types 2 to 4 only: no SEND, no CALLRESULTERROR.
 
   chargetime:

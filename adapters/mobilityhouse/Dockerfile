@@ -27,8 +27,8 @@ FROM ${BASE_REGISTRY}/python:3.14.8-slim-trixie@${PYTHON_DIGEST} AS build
 # UPSTREAM_VERSION (and UPSTREAM_SHA): the hashes of another release cannot be
 # known here, so it is installed from PyPI without hash checking, and the
 # build fails if what is installed is not the requested version.
-ARG UPSTREAM_VERSION=2.1.0
-ARG UPSTREAM_SHA=91f4f89140a2198dc5a300cfea88d947ac91ae28
+ARG UPSTREAM_VERSION=2.2.0
+ARG UPSTREAM_SHA=b141ce5e6ab8cac949f2304238d29805ed110e87
 ARG ADAPTER_VERSION=dev
 ARG PIP_INDEX_URL=https://pypi.org/simple
 
