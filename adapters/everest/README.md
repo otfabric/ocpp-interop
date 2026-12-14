@@ -1,19 +1,19 @@
 # everest adapter
 
 OCPP 1.6J, 2.0.1 and 2.1 reference **station** built on
-[EVerest libocpp](https://github.com/EVerest/everest-core/tree/2026.02.2/lib/everest/ocpp),
+[EVerest libocpp](https://github.com/EVerest/everest-core/tree/2026.10.1/lib/everest/ocpp),
 behind the [container contract](../../docs/CONTAINER_CONTRACT.md).
 
 | | |
 |---|---|
 | Upstream | EVerest libocpp (C++), its own protocol engine |
-| Version | everest-core release `2026.02.2`, released 2026-11-05 (commit `45dba2c049223d05beb7611c75d59f6639c46ee0`), a release of its `stable/2026.02` branch; its `lib/everest/ocpp` is libocpp project version 0.31.1 |
+| Version | everest-core release `2026.10.1`, released 2026-12-04 (commit `6ec45dd0bf8aa104074d659aad5488dba393145d`), a release of its `stable/2026.10` branch; its `lib/everest/ocpp` is still libocpp project version 0.31.1 |
 | Where libocpp lives | `lib/everest/ocpp` of the [everest-core](https://github.com/EVerest/everest-core) monorepo. The standalone [EVerest/libocpp](https://github.com/EVerest/libocpp) repository is archived; its last release, v0.31.1 (2025-12-11), is older code than the monorepo release pinned here |
-| Built from the same tree | the EVerest libraries libocpp links: `lib/everest/log`, `timer`, `sqlite`, `evse_security`. Nothing else of everest-core |
-| Transport | libocpp's `ocpp::Websocket` on [libwebsockets](https://github.com/warmcat/libwebsockets) 4.5.2 |
-| Other dependencies | built from the tags libocpp's `dependencies.yaml` names, each checked against its commit: nlohmann/json 3.12.0, json-schema-validator 2.4.0, date 3.0.4, libwebsockets 4.5.2; Boost 1.83, OpenSSL 3.5 and SQLite 3.46 from Debian trixie. Only libwebsockets is a shared library in the image; OpenSSL, SQLite and the C++ runtime are the base image's |
-| Build tool only | [everest-cmake](https://github.com/EVerest/everest-cmake) v0.6.0 (commit `e378100829014ad4c3a721a7aa1c02ef56736c61`), the release current when everest-core 2026.02.1, the first release of the `stable/2026.02` branch, was tagged |
-| Licences | libocpp and the EVerest libraries Apache-2.0; two WebSocket++ headers bundled in libocpp BSD-3-Clause; nlohmann/json, json-schema-validator, date and libwebsockets MIT; Boost BSL-1.0 |
+| Built from the same tree | the EVerest libraries libocpp links: `lib/everest/log`, `date`, `timer`, `util`, `sqlite`, `evse_security`, and `cmake/ev-targets.cmake` of the root, which they call. Nothing else of everest-core |
+| Transport | libocpp's `ocpp::Websocket` on [libwebsockets](https://github.com/warmcat/libwebsockets) 5.0.0 |
+| Other dependencies | built from the tags everest-core's root `dependencies.yaml` names for libocpp (since 2026.10.0 there is no `lib/everest/ocpp/dependencies.yaml`), each checked against its commit: nlohmann/json 3.12.0, json-schema-validator 2.4.1, date 3.0.5, libwebsockets 5.0.0, rapidyaml 0.16.0 (new in 2026.10.0: libocpp reads and writes its OCPP 1.6 key mappings with it); Boost 1.83, OpenSSL 3.5 and SQLite 3.46 from Debian trixie. Only libwebsockets is a shared library in the image (date is built static, where `dependencies.yaml` builds it shared); OpenSSL, SQLite and the C++ runtime are the base image's |
+| Build tool only | [everest-cmake](https://github.com/EVerest/everest-cmake) v0.9.0 (commit `22049a66a67ced7863a94d8310dd27c31e12618b`), the version the root `CMakeLists.txt` of everest-core 2026.10.1 requires and fetches |
+| Licences | libocpp and the EVerest libraries Apache-2.0; two WebSocket++ headers bundled in libocpp BSD-3-Clause; nlohmann/json, json-schema-validator, date, libwebsockets and rapidyaml (with its c4core and fast_float) MIT; debugbreak (in rapidyaml's c4core) BSD-2-Clause; Boost BSL-1.0 |
 | Base image | `debian:trixie-slim` (build and runtime), pinned by digest in the [Dockerfile](Dockerfile) |
 | OCPP | 1.6J, 2.0.1 and 2.1, **station (`client`) only**; security profiles 0 to 3 |
 
@@ -29,17 +29,16 @@ OCPP 2.0.1 functional block works with 2.1, and the 2.1 functional blocks are
 being added. For this adapter, what matters is in the source of the tag:
 
 - the subprotocol `ocpp2.1` (`ocpp::OcppProtocolVersion::v21`,
-  [types.cpp](https://github.com/EVerest/everest-core/blob/45dba2c049223d05beb7611c75d59f6639c46ee0/lib/everest/ocpp/lib/ocpp/common/types.cpp#L1063-L1093));
+  [types.cpp](https://github.com/EVerest/everest-core/blob/6ec45dd0bf8aa104074d659aad5488dba393145d/lib/everest/ocpp/lib/ocpp/common/types.cpp#L1057-L1087));
 - the message structs of every OCPP 2.1 action: the 2.0.1 messages in
   `ocpp::v2` (generated from the 2.1 schemas, shared by 2.0.1 and 2.1) and
   the 27 messages 2.1 adds in `ocpp::v21`
-  ([include/ocpp/v21/messages](https://github.com/EVerest/everest-core/tree/45dba2c049223d05beb7611c75d59f6639c46ee0/lib/everest/ocpp/include/ocpp/v21/messages));
+  ([include/ocpp/v21/messages](https://github.com/EVerest/everest-core/tree/6ec45dd0bf8aa104074d659aad5488dba393145d/lib/everest/ocpp/include/ocpp/v21/messages));
 - **no SEND and no CALLRESULTERROR**: `ocpp::MessageTypeId` has CALL (2),
   CALLRESULT (3) and CALLERROR (4) only, and 5 is `UNKNOWN`
-  ([call_types.hpp](https://github.com/EVerest/everest-core/blob/45dba2c049223d05beb7611c75d59f6639c46ee0/lib/everest/ocpp/include/ocpp/common/call_types.hpp#L47-L52)).
+  ([call_types.hpp](https://github.com/EVerest/everest-core/blob/6ec45dd0bf8aa104074d659aad5488dba393145d/lib/everest/ocpp/include/ocpp/common/call_types.hpp#L47-L52)).
   NotifyPeriodicEventStream, a SEND in 2.1, is one struct without a response
-  in libocpp and nothing sends it as a SEND. Still so on everest-core's main
-  (0da38568, 2026-10-16).
+  in libocpp and nothing sends it as a SEND. Still so in 2026.10.1.
 
 ## How the upstream is used
 
@@ -52,13 +51,13 @@ model. The contract needs a station that sends only what a test asks for
 fixture. So the adapter uses the parts of libocpp that `ChargePoint` itself
 is built on, the way `ChargePoint` uses them:
 
-- **`ocpp::Websocket`** ([websocket_libwebsockets.cpp](https://github.com/EVerest/everest-core/blob/45dba2c049223d05beb7611c75d59f6639c46ee0/lib/everest/ocpp/lib/ocpp/common/websocket/websocket_libwebsockets.cpp)):
+- **`ocpp::Websocket`** ([websocket_libwebsockets.cpp](https://github.com/EVerest/everest-core/blob/6ec45dd0bf8aa104074d659aad5488dba393145d/lib/everest/ocpp/lib/ocpp/common/websocket/websocket_libwebsockets.cpp)):
   the connection, with the subprotocol of `--version`, the station identity
   appended to the URL by libocpp (`ocpp::Uri::parse_and_validate`), HTTP
   Basic authentication in profiles 1 and 2 (user = identity, password = the
   fixture's), and TLS in profiles 2 and 3. One connection attempt
   (`max_connection_attempts` 0), no WebSocket pings.
-- **`ocpp::MessageQueue<M>`** ([message_queue.hpp](https://github.com/EVerest/everest-core/blob/45dba2c049223d05beb7611c75d59f6639c46ee0/lib/everest/ocpp/include/ocpp/common/message_queue.hpp)):
+- **`ocpp::MessageQueue<M>`** ([message_queue.hpp](https://github.com/EVerest/everest-core/blob/6ec45dd0bf8aa104074d659aad5488dba393145d/lib/everest/ocpp/include/ocpp/common/message_queue.hpp)):
   sends CALLs one at a time (`push_call_async`), matches the CALLRESULT or
   CALLERROR to the CALL in flight, times it out, and sends the answers
   (`push_call_result`, `push_call_error`) after a received CALL. Its retries
@@ -100,8 +99,8 @@ and every action it answers in the direction the specification gives it
 (the lists of `scripts/validate-fixtures.py`), less what libocpp's protocol
 layer cannot exchange: in 2.1, NotifyPeriodicEventStream (a SEND), and
 GetCertificateChainStatus and NotifyWebPaymentStarted (not in
-`ocpp::v2::MessageType`, below). ReportDERControl has the same defect and
-stays declared, as a known upstream bug. That is 14 sent and 26 answered in
+`ocpp::v2::MessageType`, below). ReportDERControl, which had the same defect
+up to 2026.02.2, works since 2026.10.0. That is 14 sent and 26 answered in
 1.6, 25 and 40 in 2.0.1, 35 and 54 in 2.1; the baseline fixtures have a
 sample and an answer for each.
 
@@ -138,24 +137,20 @@ Listed in the `notes` of the capabilities:
   a resend after `boot_notification_retry_interval_seconds`, which the
   adapter sets to a year; the result reports the CALLERROR from the frame.
 - libocpp always appends the identity to the URL: `--station ""` exits 5.
-- **Upstream defect**: `ocpp::v2::MessageType` has no `ReportDERControl`,
+- **Upstream defect**: `ocpp::v2::MessageType` has no
   `GetCertificateChainStatus` or `NotifyWebPaymentStarted`, although
   libocpp has their message structs. Its `MessageQueue` converts the action
   of every CALL to that enum (`ControlMessage`, `receive`), so libocpp can
   neither send these CALLs (`failed`: "could not be converted to
-  MessageType") nor read one it receives (answered `NotImplemented`).
-  ReportDERControl stays declared; `v21.from-station.report-dercontrol` is a
-  KNOWN_ISSUE ([tests/known-bugs.tsv](../../tests/known-bugs.tsv)).
-  everest-core's main added `ReportDERControl` to the enum with the R04 DER
-  control functional block
+  MessageType") nor read one it receives (answered `NotImplemented`); they
+  are not declared. Still so in 2026.10.1. `ReportDERControl` had the same
+  defect up to 2026.02.2 (a KNOWN_ISSUE then); everest-core added it to the
+  enum with the R04 DER control functional block
   ([04ebcd2a](https://github.com/EVerest/everest-core/commit/04ebcd2aaaaa4bfa59c5a33ec1f743002b31117c),
-  #2100, 2026-06-03), which is not in the `stable/2026.02` branch (2026.02.1, 2026.02.2) and in
-  no later release; `GetCertificateChainStatus` and
-  `NotifyWebPaymentStarted` are still missing on main (0da38568,
-  2026-10-16). libocpp has no other path for a CALL: no generic or raw
-  message API, and no callback or device-model setting that adds an action
-  to the enum. Sending these frames past the queue would be the adapter's
-  OCPP, not libocpp's.
+  #2100, 2026-06-03), first released in 2026.10.0. libocpp has no other
+  path for a CALL: no generic or raw message API, and no callback or
+  device-model setting that adds an action to the enum. Sending these frames
+  past the queue would be the adapter's OCPP, not libocpp's.
 
 `OCPP_INTEROP_LOG_LEVEL` (`info`, `debug`) makes libocpp's logging on stderr
 more verbose; the default is warnings. At `debug`, libocpp logs the Basic
@@ -165,8 +160,8 @@ password.
 ## Build
 
 The [Dockerfile](Dockerfile) clones every source at its tag and checks the
-commit, builds the four third-party libraries with the options libocpp's
-`dependencies.yaml` gives them, then libocpp, the EVerest libraries and the
+commit, builds the five third-party libraries with the options
+everest-core's `dependencies.yaml` gives them, then libocpp, the EVerest libraries and the
 adapter in one CMake project ([CMakeLists.txt](CMakeLists.txt)) with
 EVerest's dependency manager off. The build takes about 10 minutes on four
 cores and about 1 GiB of memory per compile job (`BUILD_JOBS`, default 4).
