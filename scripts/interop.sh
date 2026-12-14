@@ -27,9 +27,10 @@
 #                  from both ends; the CA and the certificates are generated for
 #                  the run. They run where both ends declare the profile or
 #                  compression;
-#   full           every sample again, on a session of its own with the full
-#                  fixture at both ends (every optional field of the OCA
-#                  schemas present, strings at their maximum length);
+#   full, enums-<r>  every sample of the full fixture (every optional field
+#                  of the OCA schemas, strings at their maximum length) and
+#                  of the enums fixtures (together, every value of every
+#                  enumeration), each fixture on a session of its own;
 #   errors         NotImplemented for an action without an answer (from both
 #                  ends, with a copy of the fixture that leaves one action of
 #                  each side unanswered: the baseline answers every action), the
@@ -771,43 +772,51 @@ pairing() {  # pairing <client adapter> <server adapter>
     # ---- NotImplemented for an action the fixture does not answer ----
     not_implemented "${client}" "${server}"
 
-    # ---- Every optional field: the full fixture at both ends ----
-    full_fixture "${client}" "${server}"
+    # ---- Every optional field, every enumeration value: the full and
+    # enums-<r> fixtures, each at both ends of a session of its own ----
+    local fxdir
+    for fxdir in "${ROOT}/fixtures/${VDIR}/full" "${ROOT}"/fixtures/"${VDIR}"/enums-*; do
+        [[ -f "${fxdir}/fixture.json" ]] && fixture_pass "${client}" "${server}" "$(basename "${fxdir}")"
+    done
 }
 
-# full_fixture <client> <server>: on a session of its own, with the full
-# fixture of the version at both ends (every optional field of the OCA
-# schemas in every sample and fixed answer, docs/FIXTURES.md), every sample
-# from both ends, checked as in the pairing: the receiver must report every
-# field it was sent, and the sender must get every field of the answer. A CSMS
-# that answers by itself (fixtureAnswers false: citrineos) is held to the
-# baseline's answers, and the station's requests to the full ones.
-full_fixture() {
-    local client="$1" server="$2" srv="full-$2-${RUN_ID}" sta="fullsta-$1-${RUN_ID}" saved="${FIXTURE}" name action payload
-    local fx="/full/${VDIR}/full/fixture.json" full="${ROOT}/fixtures/${VDIR}/full/fixture.json"
-    start "${srv}" "${server}" -v "${ROOT}/fixtures:/full:ro" -- server --version "${OCPP}" --fixture "${fx}"
-    wait_ready "${srv}" && start "${sta}" "${client}" -v "${ROOT}/fixtures:/full:ro" -- client run --version "${OCPP}" \
+# fixture_pass <client> <server> <fixture name>: on a session of its own,
+# with that fixture of the version at both ends, every sample from both ends,
+# checked as in the pairing: the receiver must report every field it was
+# sent, and the sender must get every field of the answer. The fixtures are
+# full (every optional field of the OCA schemas, strings at their maximum
+# length) and enums-<r> (with the others, every value of every enumeration;
+# docs/FIXTURES.md). The CSMS's samples go first: a station whose
+# BootNotification is answered Pending or Rejected (the enums fixtures send
+# those last) may send nothing else, as OCPP requires. A CSMS that answers by
+# itself (fixtureAnswers false: citrineos) is held to the baseline's
+# answers, and the station's requests to the fixture's.
+fixture_pass() {
+    local client="$1" server="$2" fxname="$3" srv="fx-$2-${RUN_ID}" sta="fxsta-$1-${RUN_ID}" saved="${FIXTURE}" name action payload
+    local fx="/fx/${VDIR}/${fxname}/fixture.json" host="${ROOT}/fixtures/${VDIR}/${fxname}/fixture.json"
+    start "${srv}" "${server}" -v "${ROOT}/fixtures:/fx:ro" -- server --version "${OCPP}" --fixture "${fx}"
+    wait_ready "${srv}" && start "${sta}" "${client}" -v "${ROOT}/fixtures:/fx:ro" -- client run --version "${OCPP}" \
         --url "ws://${srv}:9000/ocpp" --fixture "${fx}"
     if ! { wait_ready "${srv}" && wait_ready "${sta}"; }; then
-        record "${VDIR}.full.pairing" "${client}" "${server}" client connectivity "" INFRA_ERROR 0 "server or client run did not become ready"
+        record "${VDIR}.${fxname}.pairing" "${client}" "${server}" client connectivity "" INFRA_ERROR 0 "server or client run did not become ready"
         stop_container "${sta}"; stop_container "${srv}"; return
     fi
-    if ! declares "${server}" '.features.fixtureAnswers == false'; then FIXTURE="${full}"; fi
+    FIXTURE="${host}"
     while IFS=$'\t' read -r name action payload; do
         if is_send "${action}"; then
-            send_sample "${VDIR}.full.send.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
+            send_sample "${VDIR}.${fxname}.send.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
             continue
         fi
-        exchange "${VDIR}.full.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${full}")
-    FIXTURE="${full}"
+        exchange "${VDIR}.${fxname}.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${host}")
+    if declares "${server}" '.features.fixtureAnswers == false'; then FIXTURE="${saved}"; fi
     while IFS=$'\t' read -r name action payload; do
         if is_send "${action}"; then
-            send_sample "${VDIR}.full.send.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
+            send_sample "${VDIR}.${fxname}.send.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
             continue
         fi
-        exchange "${VDIR}.full.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${full}")
+        exchange "${VDIR}.${fxname}.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${host}")
     FIXTURE="${saved}"
     stop_container "${sta}"; stop_container "${srv}"
 }

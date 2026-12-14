@@ -105,7 +105,10 @@
         }
       },
       "Authorize": {
-        "derived": "idTokens"
+        "derived": "idTokens",
+        "payload": {
+          "certificateStatus": "CertificateRevoked"
+        }
       },
       "TransactionEvent": {
         "payload": {

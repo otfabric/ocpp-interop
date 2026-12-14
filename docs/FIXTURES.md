@@ -221,15 +221,19 @@ field's path, so that different fields exercise different values), an
 integer within its bounds, a decimal with a fraction (a multiple of
 `multipleOf` where the schema has one), `true`, a list of `minItems` items
 (at least one), a JSON object for a field without a type (2.x DataTransfer
-`data`). `customData`, vendor-specific, is left out, and so are the fields
-the schema adds to a derived answer: the derivation decides them. The
+`data`). `customData`, vendor-specific, is left out. A derived idTokens answer
+(Authorize, 1.6 StartTransaction) gets a payload with every field but
+`idTagInfo`/`idTokenInfo`, which the derivation decides; the other derived
+answers are left as they are. The
 values carry no meaning beyond their type: a full sample is not a charging
 scenario.
 
 Every sample and every fixed answer of the full fixtures uses every field
-of its schema: 169 of 169 request fields in 1.6 (the remaining 4 of 58
-response fields are those of derived answers), 640 and 237 in 2.0.1, 1948 and
-380 in 2.1. They validate against the OCA schemas, as above:
+of its schema, and so does the payload of a derived answer, except the
+fields the derivation decides (COVERAGE.md, "Fields and enumeration
+values", counted with
+[scripts/fixture-coverage.py](../scripts/fixture-coverage.py)). They
+validate against the OCA schemas, as above:
 
 ```bash
 for v in v16 v201 v21; do
@@ -245,7 +249,7 @@ verbatim OCA copies, and so are `$schemas/<version>/schemas` above):
 scripts/gen-full-fixture.py v201 "$schemas/v201/schemas"
 ```
 
-[scripts/interop.sh](../scripts/interop.sh) (`full_fixture`) sends every
+[scripts/interop.sh](../scripts/interop.sh) (`fixture_pass`) sends every
 sample of the full fixture from both ends on a session of its own, with the
 full fixture at both ends, and checks what it checks for the baseline: the
 receiver reports every field it was sent, and the sender gets every field
@@ -254,3 +258,54 @@ the version (`v201.full.from-station.boot`). A CSMS that answers by itself
 (`fixtureAnswers: false`, citrineos) is held to the baseline's answers.
 The images bake the full fixtures in, as every other one
 (`print-fixture --version 2.0.1 full`).
+
+## Enumeration fixtures
+
+`fixtures/<version>/enums-<r>` (`enums-0` to `enums-4` in 1.6, `enums-0`
+to `enums-9` in 2.0.1, `enums-0` to `enums-10` in 2.1) exchange, together, every value of every
+enumeration of the OCA schemas: in requests and in fixed answers. Before
+them, the baseline and full fixtures used 16 % of the request enumeration
+values of 1.6, 20 % of 2.0.1 and 17 % of 2.1, and the baselines 28 %, 21 %
+and 18 % of the response values. A
+value an implementation does not know, or spells otherwise, showed only
+when an application happened to send it.
+
+[scripts/gen-enum-fixtures.py](../scripts/gen-enum-fixtures.py) generates
+them from the baseline and the OCA schemas of the version:
+
+- every optional field is present, as in the full fixture, but generated
+  strings are not padded to their `maxLength` (the full fixture covers
+  that: padded, the 2.1 set would be several times its 1.5 MB);
+- there are R fixtures, R being the size of the largest enumeration of a
+  fixed answer of the version (5 in 1.6, 10 in 2.0.1, 11 in 2.1); in `enums-<r>` every
+  enumeration of every fixed answer has its value r (modulo its size);
+- for each action, n is the size of its largest enumeration, request or
+  answer; variant i (0 ≤ i < n) of the action's first baseline sample has
+  every request enumeration at its value i (modulo its size), and is the
+  sample `<name>E<i>` of `enums-<i mod R>`. So every request value is in
+  one variant, and every answer value is exchanged at least once;
+- an enumeration in a list has the same value in every item; a derived
+  answer keeps its form (the derivation decides its values, but those of
+  the payload a derived idTokens answer merges in are set as in a fixed
+  answer), and is left out of a fixture with no sample of its action;
+- BootNotification variants come last, and the self-tests send the CSMS's
+  samples first: a station answered `Pending` or `Rejected` may, as OCPP
+  requires, send nothing else until it is accepted.
+
+The values are valid for the schema and carry no meaning beyond it: an
+`enums` sample is not a charging scenario. Counts: 180 samples in 1.6, 334
+in 2.0.1 and 611 in 2.1, over the fixtures of the version. With them, every
+value of every request enumeration is exchanged, and every value of every
+response enumeration but those of the fields a derivation decides
+(COVERAGE.md). They validate against the OCA schemas
+(`scripts/validate-payloads.py "$schemas/$v/schemas" fixtures/$v/enums-*/fixture.json`).
+To regenerate after a change of the baseline:
+
+```bash
+scripts/gen-enum-fixtures.py v201 "$schemas/v201/schemas"
+```
+
+[scripts/interop.sh](../scripts/interop.sh) (`fixture_pass`) runs each
+`enums-<r>` fixture as the full one, on a session of its own (test ids
+`v201.enums-3.from-csms.reset-immediate-e3`).
+`print-fixture --version 2.0.1 enums-3` reads one from an image.

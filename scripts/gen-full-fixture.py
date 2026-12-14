@@ -21,8 +21,11 @@ deterministic value that the schema allows:
 - an object: every property.
 
 customData is left out: it is vendor-specific (OCPP 2.x Part 2, "Extensibility").
-Derived answers keep their form; the fields the schema adds to a derived
-answer are not filled (the derivation decides them). The OCA schemas are
+Derived answers keep their form. A derived idTokens answer (Authorize,
+1.6 StartTransaction) gets a payload, which the adapters merge into the
+top level of the derived answer (docs/FIXTURES.md), with every field but
+idTagInfo/idTokenInfo, which the derivation decides; the other derived
+answers (configuration, variables) are left as they are. The OCA schemas are
 CC BY-ND 4.0 and are not part of this repository: point the script at the
 schema directory of the version, as for scripts/validate-payloads.py (for
 example go-ocpp's schemas/ocpp16, ocpp201 or ocpp21). The output is written
@@ -61,8 +64,9 @@ def resolve(schema, root):
     return schema
 
 
-def make(schema, root, path, name, given=None):
-    """A value for schema, completing given (the baseline's value) if any."""
+def make(schema, root, path, name, given=None, pad=True):
+    """A value for schema, completing given (the baseline's value) if any.
+    pad: strings padded to their maxLength (the full fixtures), or not."""
     schema = resolve(schema, root)
     t = schema.get("type")
     if t == "object" or "properties" in schema:
@@ -70,17 +74,17 @@ def make(schema, root, path, name, given=None):
         for key, sub in schema.get("properties", {}).items():
             if key == "customData":
                 continue
-            out[key] = make(sub, root, path + "." + key, key, out.get(key))
+            out[key] = make(sub, root, path + "." + key, key, out.get(key), pad)
         return out
     if given is not None:
         if t == "array" and isinstance(given, list):
-            return [make(schema["items"], root, path + "[]", name, item) for item in given]
+            return [make(schema["items"], root, path + "[]", name, item, pad) for item in given]
         return given
     if "enum" in schema:
         return pick(path, schema["enum"])
     if t == "array":
         n = max(schema.get("minItems", 1), 1)
-        return [make(schema["items"], root, f"{path}[{i}]", name) for i in range(n)]
+        return [make(schema["items"], root, f"{path}[{i}]", name, None, pad) for i in range(n)]
     if t == "string":
         fmt = schema.get("format")
         if fmt == "date-time":
@@ -90,7 +94,7 @@ def make(schema, root, path, name, given=None):
         text = f"{name}-{int(hashlib.sha256(path.encode()).hexdigest(), 16) % 1000}"
         limit = schema.get("maxLength")
         if limit is not None:
-            text = (text + "x" * limit)[:limit] if len(text) < limit else text[:limit]
+            text = (text + "x" * limit)[:limit] if pad and len(text) < limit else text[:limit]
         return text
     if t == "integer":
         lo, hi = schema.get("minimum"), schema.get("maximum")
@@ -116,6 +120,23 @@ def make(schema, root, path, name, given=None):
         # format"): any JSON value, here an object.
         return {"text": f"{name}-value", "number": 7, "list": [1, 2]}
     raise SystemExit(f"{path}: no value for schema {json.dumps(schema)[:200]}")
+
+
+# The fields of a derived idTokens answer that the derivation decides.
+DERIVED_KEYS = {"idTagInfo", "idTokenInfo"}
+
+
+def complete_answer(answer, schema, path, action, pad=True):
+    """Every field of a fixed answer, and of the payload a derived idTokens
+    answer merges in (but the derived fields)."""
+    if "derived" not in answer:
+        if "payload" in answer:
+            answer["payload"] = make(schema, schema, path, action, answer["payload"], pad)
+    elif answer["derived"] == "idTokens":
+        payload = make(schema, schema, path, action, answer.get("payload"), pad)
+        payload = {k: v for k, v in payload.items() if k not in DERIVED_KEYS}
+        if payload:
+            answer["payload"] = payload
 
 
 def main(argv):
@@ -148,11 +169,11 @@ def main(argv):
         sample["payload"] = make(s, s, f"{vdir}.{key}", sample["action"], sample["payload"])
     for role, answers in out["answers"].items():
         for action, answer in answers.items():
-            if "payload" in answer and "derived" not in answer:
+            if "payload" in answer or answer.get("derived") == "idTokens":
                 s = schema_of(action, "response")
                 if s is None:
                     raise SystemExit(f"no response schema for {action}")
-                answer["payload"] = make(s, s, f"{vdir}.{role}.{action}", action, answer["payload"])
+                complete_answer(answer, s, f"{vdir}.{role}.{action}", action)
 
     target = os.path.join(ROOT, "fixtures", vdir, "full", "fixture.json")
     os.makedirs(os.path.dirname(target), exist_ok=True)

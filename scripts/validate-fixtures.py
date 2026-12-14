@@ -20,7 +20,9 @@ Two layers, both required:
   4. For the full fixtures only (scripts/gen-full-fixture.py): the stations,
      tables, samples and answers of the baseline of the version, each sample
      and fixed answer with every value of the baseline's (a full fixture
-     that a change of the baseline left behind fails here).
+     that a change of the baseline left behind fails here). For the enums
+     fixtures (scripts/gen-enum-fixtures.py): the baseline's stations and
+     tables, and samples of the baseline's actions only.
 
 The adapters apply the rules of 1 and 2 when they load a fixture. This script makes
 a broken fixture fail before any image is built.
@@ -213,18 +215,27 @@ def contains(small, big):
 
 
 def full_errors(fx, path):
-    """A full fixture is its baseline with the optional fields added."""
-    if fx.get("name") != "full":
+    """A full fixture is its baseline with the optional fields added. An
+    enums-<r> fixture has the baseline's stations and tables, and samples of
+    the baseline's actions only (scripts/gen-enum-fixtures.py)."""
+    name = fx.get("name", "")
+    if name != "full" and not name.startswith("enums-"):
         return []
     base_path = path.parent.parent / "baseline" / "fixture.json"
     try:
         base = json.loads(base_path.read_text())
     except (OSError, json.JSONDecodeError) as e:
-        return [f"full: no baseline to compare with: {e}"]
+        return [f"{name}: no baseline to compare with: {e}"]
     errors = []
     for key in ("ocppVersion", "stations", "idTokens", "configuration", "variables"):
         if base.get(key) != fx.get(key):
-            errors.append(f"full: {key} differs from the baseline's")
+            errors.append(f"{name}: {key} differs from the baseline's (regenerate: scripts/gen-enum-fixtures.py)")
+    if name != "full":
+        actions = {(s.get("action"), s.get("from")) for s in base.get("samples", {}).values()}
+        for key, sample in fx.get("samples", {}).items():
+            if (sample.get("action"), sample.get("from")) not in actions:
+                errors.append(f"{name}: samples.{key} is not of an action the baseline samples")
+        return errors
     if set(base.get("samples", {})) != set(fx.get("samples", {})):
         errors.append("full: not the samples of the baseline")
     for name, sample in base.get("samples", {}).items():
@@ -240,7 +251,7 @@ def full_errors(fx, path):
             other = theirs.get(action, {})
             if {k for k in answer if k != "payload"} != {k for k in other if k != "payload"} \
                     or any(answer[k] != other.get(k) for k in answer if k != "payload") \
-                    or not contains(answer.get("payload"), other.get("payload")):
+                    or ("payload" in answer and not contains(answer["payload"], other.get("payload"))):
                 errors.append(f"full: answers.{role}.{action} lost values of the baseline (regenerate: scripts/gen-full-fixture.py)")
     return errors
 

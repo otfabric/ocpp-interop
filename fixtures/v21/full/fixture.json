@@ -105,7 +105,243 @@
         }
       },
       "Authorize": {
-        "derived": "idTokens"
+        "derived": "idTokens",
+        "payload": {
+          "certificateStatus": "SignatureError",
+          "allowedEnergyTransfer": [
+            "AC_DER"
+          ],
+          "tariff": {
+            "tariffId": "tariffId-427xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "description": [
+              {
+                "format": "UTF8",
+                "language": "language",
+                "content": "content-306xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              }
+            ],
+            "currency": "cur",
+            "energy": {
+              "prices": [
+                {
+                  "priceKwh": 12.5,
+                  "conditions": {
+                    "startTimeOfDay": "startTimeOfDay-959",
+                    "endTimeOfDay": "endTimeOfDay-524",
+                    "dayOfWeek": [
+                      "Tuesday"
+                    ],
+                    "validFromDate": "validFromDate-464",
+                    "validToDate": "validToDate-868",
+                    "evseKind": "DC",
+                    "minEnergy": 12.5,
+                    "maxEnergy": 12.5,
+                    "minCurrent": 12.5,
+                    "maxCurrent": 12.5,
+                    "minPower": 12.5,
+                    "maxPower": 12.5,
+                    "minTime": 7,
+                    "maxTime": 7,
+                    "minChargingTime": 7,
+                    "maxChargingTime": 7,
+                    "minIdleTime": 7,
+                    "maxIdleTime": 7
+                  }
+                }
+              ],
+              "taxRates": [
+                {
+                  "type": "type-994xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "validFrom": "2026-01-02T03:04:05Z",
+            "chargingTime": {
+              "prices": [
+                {
+                  "priceMinute": 12.5,
+                  "conditions": {
+                    "startTimeOfDay": "startTimeOfDay-679",
+                    "endTimeOfDay": "endTimeOfDay-553",
+                    "dayOfWeek": [
+                      "Sunday"
+                    ],
+                    "validFromDate": "validFromDate-425",
+                    "validToDate": "validToDate-618",
+                    "evseKind": "DC",
+                    "minEnergy": 12.5,
+                    "maxEnergy": 12.5,
+                    "minCurrent": 12.5,
+                    "maxCurrent": 12.5,
+                    "minPower": 12.5,
+                    "maxPower": 12.5,
+                    "minTime": 7,
+                    "maxTime": 7,
+                    "minChargingTime": 7,
+                    "maxChargingTime": 7,
+                    "minIdleTime": 7,
+                    "maxIdleTime": 7
+                  }
+                }
+              ],
+              "taxRates": [
+                {
+                  "type": "type-676xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "idleTime": {
+              "prices": [
+                {
+                  "priceMinute": 12.5,
+                  "conditions": {
+                    "startTimeOfDay": "startTimeOfDay-985",
+                    "endTimeOfDay": "endTimeOfDay-235",
+                    "dayOfWeek": [
+                      "Monday"
+                    ],
+                    "validFromDate": "validFromDate-148",
+                    "validToDate": "validToDate-647",
+                    "evseKind": "AC",
+                    "minEnergy": 12.5,
+                    "maxEnergy": 12.5,
+                    "minCurrent": 12.5,
+                    "maxCurrent": 12.5,
+                    "minPower": 12.5,
+                    "maxPower": 12.5,
+                    "minTime": 7,
+                    "maxTime": 7,
+                    "minChargingTime": 7,
+                    "maxChargingTime": 7,
+                    "minIdleTime": 7,
+                    "maxIdleTime": 7
+                  }
+                }
+              ],
+              "taxRates": [
+                {
+                  "type": "type-781xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "fixedFee": {
+              "prices": [
+                {
+                  "conditions": {
+                    "startTimeOfDay": "startTimeOfDay-473",
+                    "endTimeOfDay": "endTimeOfDay-304",
+                    "dayOfWeek": [
+                      "Saturday"
+                    ],
+                    "validFromDate": "validFromDate-296",
+                    "validToDate": "validToDate-455",
+                    "evseKind": "DC",
+                    "paymentBrand": "paymentBrand-855xxxx",
+                    "paymentRecognition": "paymentRecognition-1"
+                  },
+                  "priceFixed": 12.5
+                }
+              ],
+              "taxRates": [
+                {
+                  "type": "type-779xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "reservationTime": {
+              "prices": [
+                {
+                  "priceMinute": 12.5,
+                  "conditions": {
+                    "startTimeOfDay": "startTimeOfDay-317",
+                    "endTimeOfDay": "endTimeOfDay-596",
+                    "dayOfWeek": [
+                      "Tuesday"
+                    ],
+                    "validFromDate": "validFromDate-950",
+                    "validToDate": "validToDate-163",
+                    "evseKind": "DC",
+                    "minEnergy": 12.5,
+                    "maxEnergy": 12.5,
+                    "minCurrent": 12.5,
+                    "maxCurrent": 12.5,
+                    "minPower": 12.5,
+                    "maxPower": 12.5,
+                    "minTime": 7,
+                    "maxTime": 7,
+                    "minChargingTime": 7,
+                    "maxChargingTime": 7,
+                    "minIdleTime": 7,
+                    "maxIdleTime": 7
+                  }
+                }
+              ],
+              "taxRates": [
+                {
+                  "type": "type-335xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "reservationFixed": {
+              "prices": [
+                {
+                  "conditions": {
+                    "startTimeOfDay": "startTimeOfDay-23",
+                    "endTimeOfDay": "endTimeOfDay-413",
+                    "dayOfWeek": [
+                      "Sunday"
+                    ],
+                    "validFromDate": "validFromDate-991",
+                    "validToDate": "validToDate-187",
+                    "evseKind": "DC",
+                    "paymentBrand": "paymentBrand-232xxxx",
+                    "paymentRecognition": "paymentRecognition-1"
+                  },
+                  "priceFixed": 12.5
+                }
+              ],
+              "taxRates": [
+                {
+                  "type": "type-246xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "minCost": {
+              "exclTax": 12.5,
+              "inclTax": 12.5,
+              "taxRates": [
+                {
+                  "type": "type-711xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            },
+            "maxCost": {
+              "exclTax": 12.5,
+              "inclTax": 12.5,
+              "taxRates": [
+                {
+                  "type": "type-319xxxxxxxxxxxx",
+                  "tax": 12.5,
+                  "stack": 7
+                }
+              ]
+            }
+          }
+        }
       },
       "TransactionEvent": {
         "payload": {
