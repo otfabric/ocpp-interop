@@ -141,7 +141,9 @@ jobs:
     name: Interop ${{ matrix.shard.name }} (${{ matrix.arch }})
     needs: [plan, build]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    # The full and enums fixtures (docs/FIXTURES.md) add about 700 exchanges
+    # to each 2.1 pairing: a 2.1 shard takes about 40 minutes.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
