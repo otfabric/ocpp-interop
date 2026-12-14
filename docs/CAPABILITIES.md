@@ -36,8 +36,8 @@ declared action and check its answer.
 | Declared actions | OCPP 1.6 (39) | OCPP 2.0.1 (64) | OCPP 2.1 (91) |
 |---|---|---|---|
 | Station sends | 14, the six other stations; 10, seanlee | 25, all seven stations | 37, cbsigma and ocppkit; 36, seanlee; 35, mobilityhouse and everest |
-| Station handles | 26, the six other stations; 19, seanlee | 40, all seven stations | 55, mobilityhouse, cbsigma and seanlee; 54, everest and ocppkit |
-| CSMS sends | 26, the five CSMSs but citrineos and seanlee; 19, seanlee | 40, all six CSMSs but citrineos | 55, mobilityhouse, cbsigma and seanlee; 54, ocppkit |
+| Station handles | 26, the six other stations; 19, seanlee | 40, all seven stations | 55, mobilityhouse, cbsigma, ocppkit and seanlee; 54, everest |
+| CSMS sends | 26, the five CSMSs but citrineos and seanlee; 19, seanlee | 40, all six CSMSs but citrineos | 55, mobilityhouse, cbsigma, ocppkit and seanlee |
 | CSMS handles | 14, the five CSMSs but citrineos and seanlee; 10, seanlee | 25, all six CSMSs but citrineos | 37, cbsigma and ocppkit; 36, mobilityhouse and seanlee |
 
 The 2.1 station lists differ: mobilityhouse does not send BatterySwap
@@ -46,10 +46,7 @@ NotifyWebPaymentStarted (libocpp's message queue does not know them,
 [adapters/everest/README.md](../adapters/everest/README.md)); neither
 sends NotifyPeriodicEventStream (a SEND). cbsigma and ocppkit send every
 station action of 2.1, the SEND NotifyPeriodicEventStream included (the
-feature `send`), and their CSMSs receive it. ocppkit leaves out
-NotifyWebPaymentStarted, which OCPP 2.1 has the CSMS send and ocpp-kit 0.3.0
-has as a station message
-([adapters/ocppkit/README.md](../adapters/ocppkit/README.md)). seanlee
+feature `send`), and their CSMSs receive it. seanlee
 sends every station action of 2.1 but the SEND (its CSMS receives one), and
 in 1.6 only the 28 actions of OCPP 1.6 without the Security Whitepaper
 messages, which its `v16` package does not have

@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use ocpp_kit::Version;
 use ocpp_kit::engine::{EngineConfig, HeartbeatPolicy, Role};
-use ocpp_kit::transport::{Auth, AuthOutcome, Credentials, Csms, SessionEvent, constant_time_eq};
+use ocpp_kit::transport::{
+    Auth, AuthOutcome, Credentials, Csms, DisconnectReason, Refusal, SessionEvent, constant_time_eq,
+};
 use ocpp_kit::types::Identity;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -42,6 +44,20 @@ pub fn engine_config(role: Role, version: Version) -> EngineConfig {
         config.enforce_boot_gate = false;
     }
     config
+}
+
+/// The `code` and `reason` of connection-closed: the peer's close frame, as
+/// ocpp-kit reports it (DisconnectReason::PeerClosed); null when the session
+/// ended otherwise (this end closed it, or the socket failed without a close
+/// frame).
+pub fn close_fields(reason: &DisconnectReason) -> Vec<(&'static str, Value)> {
+    match reason {
+        DisconnectReason::PeerClosed(Some(frame)) => vec![
+            ("code", json!(frame.code.0)),
+            ("reason", json!(frame.reason)),
+        ],
+        _ => vec![("code", Value::Null), ("reason", Value::Null)],
+    }
 }
 
 pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
@@ -132,7 +148,10 @@ pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
         while let Ok(e) = events.recv().await {
             match e {
                 SessionEvent::Opened {
-                    identity, remote, ..
+                    identity,
+                    remote,
+                    compressed,
+                    ..
                 } => {
                     open_events
                         .lock()
@@ -141,40 +160,45 @@ pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
                     if let Some(session) = sessions.session(&identity).await {
                         watcher.watch(identity.as_str().to_string(), &session);
                     }
-                    // ocpp-kit does not say whether permessage-deflate was negotiated.
                     event(
                         "connection-opened",
                         Some(identity.as_str()),
                         vec![
                             ("subprotocol", json!(subprotocol)),
                             ("remote", json!(remote.to_string())),
-                            ("compression", Value::Null),
+                            ("compression", json!(compressed)),
                         ],
                     );
                 }
-                SessionEvent::Closed { identity, .. } => {
+                SessionEvent::Closed { identity, reason } => {
                     if open_events
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
                         .remove(identity.as_str())
                     {
-                        // ocpp-kit reports the reason for logs only, not the close frame.
                         event(
                             "connection-closed",
                             Some(identity.as_str()),
-                            vec![("code", Value::Null), ("reason", Value::Null)],
+                            close_fields(&reason),
                         );
                     }
                 }
                 SessionEvent::Refused {
                     identity,
-                    status,
+                    reason,
                     remote,
                 } => {
-                    let reason = match status {
-                        404 => "unknown-station",
-                        401 => "authentication",
-                        _ => "subprotocol",
+                    // The reasons of the contract. A handshake that never
+                    // reached the identity check (not a WebSocket upgrade,
+                    // no identity, TLS or I/O failure, a timeout), a full
+                    // CSMS or a duplicate has none of them: no event.
+                    let reason = match reason {
+                        Refusal::Unknown => "unknown-station",
+                        Refusal::Rejected | Refusal::UsernameMismatch => "authentication",
+                        Refusal::NoCommonVersion { .. } | Refusal::VersionNotOffered { .. } => {
+                            "subprotocol"
+                        }
+                        _ => continue,
                     };
                     let station = identity.map(|i| i.as_str().to_string()).unwrap_or_default();
                     event(

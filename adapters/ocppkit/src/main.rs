@@ -368,14 +368,13 @@ fn command_client(args: &[String]) -> Outcome {
         ));
     }
     let fixture = f.fixture(&version)?;
-    if profile == 0 {
-        // OCPP 2.0.1 Part 2 A00 and the 1.6 Security Whitepaper define
-        // profiles 1 to 3; ocpp-kit's station has no connection without
-        // credentials (client.securityProfiles).
-        return Err(Failure::Unsupported(
-            "--security-profile 0: ocpp-kit's station always authenticates (profiles 1 to 3)"
-                .into(),
-        ));
+    if !client_profiles(&version).contains(&profile) {
+        // OCPP 2.x has no connection without credentials (A00.FR.202):
+        // ocpp-kit's station refuses profile 0 for a 2.x version
+        // (client.securityProfiles).
+        return Err(Failure::Unsupported(format!(
+            "--security-profile {profile}: ocpp-kit's station authenticates in OCPP {version} (profiles 1 to 3)"
+        )));
     }
     let station = f.get("station", &fixture.first_station);
     let opts = client::ConnectOptions {
@@ -564,14 +563,16 @@ fn capabilities() -> Value {
     })
 }
 
-/// Actions of a version ocpp-kit cannot exchange in the direction OCPP gives
-/// them, left out of `sends` and `handles` (README.md, What it cannot do).
-const NOT_EXCHANGED: [(&str, &str); 1] = [
-    // OCPP 2.1 Part 2 (use case C, payment): the CSMS sends it. ocpp-kit
-    // 0.3.0 has it as a station message (v2_1/action.rs, Origin), so its
-    // CSMS refuses to send it and its station refuses to receive it.
-    ("2.1", "NotifyWebPaymentStarted"),
-];
+/// The security profiles of the station: ocpp-kit's SecurityProfile::Unsecured
+/// (profile 0) is OCPP 1.6 without the Security Whitepaper; a station that
+/// offers a 2.x version refuses it (OCPP 2.x A00.FR.202).
+fn client_profiles(version: &str) -> &'static [u8] {
+    if version == "1.6" {
+        &[0, 1, 2, 3]
+    } else {
+        &[1, 2, 3]
+    }
+}
 
 fn version_capabilities(version: &str) -> Value {
     let a = actions::actions(version).expect("a supported version");
@@ -580,7 +581,6 @@ fn version_capabilities(version: &str) -> Value {
         let mut out: Vec<String> = from
             .iter()
             .filter(|x| is21 || !a.send.contains(x))
-            .filter(|x| !NOT_EXCHANGED.contains(&(version, **x)))
             .map(|x| x.to_string())
             .collect();
         out.sort();
@@ -592,12 +592,15 @@ fn version_capabilities(version: &str) -> Value {
         "ocpp-kit's transport::Csms (server) and transport::Station (client), one OCPP version per process. A handler for every action of the version answers from the fixture; ocpp-kit decodes every request and answer into its typed messages (generated from the OCA schemas) and answers a request it cannot decode with a CALLERROR before the handler runs (no call-received).".to_string(),
         format!("An action of OCPP {version} the receiving role gets without a fixture answer is answered NotImplemented, an action the role does not receive NotSupported. A callError answer is a CALLERROR with the fixture's code (ocpp-kit's ErrorCode in the version's spelling)."),
         "The server refuses an identity the fixture does not list (HTTP 404), wrong Basic credentials and a client certificate of another identity (HTTP 401) in its authenticate hook.".to_string(),
-        "Compression: both ends offer or accept permessage-deflate (CsmsBuilder::compression, StationBuilder::compression); ocpp-kit does not say whether it was negotiated, so connection-opened has compression null when it was offered.".to_string(),
+        "Compression: both ends offer or accept permessage-deflate (CsmsBuilder::compression, StationBuilder::compression); connection-opened reports whether it was negotiated (SessionEvent::Opened and Event::Connected, compressed).".to_string(),
         "client --station \"\" exits 5: ocpp-kit's station appends its identity to the URL.".to_string(),
-        "OCPP 2.1 NotifyWebPaymentStarted is not declared: OCPP 2.1 Part 2 has the CSMS send it, ocpp-kit 0.3.0 has it as a station message (its Origin is ChargingStation), so neither end can exchange it with another implementation.".to_string(),
-        "The station has security profiles 1 to 3 only (client.securityProfiles, contract 0.7): ocpp-kit's station always sends credentials, so client --security-profile 0 exits 5 and the self-tests run its pairings with profile 1 at both ends. At profiles 1 and 2 a --station the fixture does not list is sent with a password of the adapter's own (the server refuses the identity before it checks one).".to_string(),
+        if version == "1.6" {
+            "The station has security profiles 0 to 3 in OCPP 1.6 (SecurityProfile::Unsecured: OCPP 1.6 without the Security Whitepaper). At profiles 1 and 2 a --station the fixture does not list is sent with a password of the adapter's own (the server refuses the identity before it checks one).".to_string()
+        } else {
+            format!("The station has security profiles 1 to 3 only in OCPP {version} (client.securityProfiles, contract 0.7): ocpp-kit's station refuses profile 0 for a 2.x version (A00.FR.202), so client --security-profile 0 exits 5 and the self-tests run its pairings with profile 1 at both ends. At profiles 1 and 2 a --station the fixture does not list is sent with a password of the adapter's own (the server refuses the identity before it checks one).")
+        },
         "Message ids are ocpp-kit's, which does not return them (messageIds false); call-received has the id of the peer.".to_string(),
-        "No automatic Heartbeat (HeartbeatPolicy::Manual), the CSMS boot gate is off and every CALL of the station is sent as triggered, so that the tests decide what is sent. No protocol-error events: ocpp-kit has no hook for a frame it cannot read. connection-closed has code and reason null: ocpp-kit does not report the close frame.".to_string(),
+        "No automatic Heartbeat (HeartbeatPolicy::Manual), the CSMS boot gate is off and every CALL of the station is sent as triggered, so that the tests decide what is sent. No protocol-error events: ocpp-kit has no hook for a frame it cannot read. connection-closed has the code and reason of the peer's close frame (DisconnectReason::PeerClosed), null when this end closed the connection or the peer sent none: ocpp-kit does not report the close frame it sends.".to_string(),
         if is21 {
             "OCPP 2.1 SEND and CALLRESULTERROR (contract 0.6): SENDs are sent with Handle::send and reach the handler as MessageKind::Send; an invalid CALLRESULT is answered with a CALLRESULTERROR by ocpp-kit (typed calls) and reported, and a CALLRESULTERROR received is an Event::ResultRejected (call-result-error).".to_string()
         } else {
@@ -605,7 +608,7 @@ fn version_capabilities(version: &str) -> Value {
         },
     ];
     let mut doc = json!({
-        "client": {"supported": true, "sends": station_sends, "handles": csms_sends, "securityProfiles": [1, 2, 3]},
+        "client": {"supported": true, "sends": station_sends, "handles": csms_sends, "securityProfiles": client_profiles(version)},
         "server": {"supported": true, "sends": csms_sends, "handles": station_sends, "securityProfiles": [0, 1, 2, 3]},
         "features": {
             "securityProfiles": [0, 1, 2, 3],

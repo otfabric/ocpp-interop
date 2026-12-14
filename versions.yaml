@@ -179,12 +179,12 @@ implementations:
     upstream: "hupe1980/ocpp-kit"
     repository: "https://github.com/hupe1980/ocpp-kit"
     crate: "ocpp-kit"
-    artifact: "crates:ocpp-kit@0.3.0"   # from crates.io; the crate is the tree of git tag v0.3.0 (.cargo_vcs_info.json)
-    version: "0.3.0"             # 2026-09-15, crates.io (git tag v0.3.0)
-    revision: "b64ce83ab46c742dfbd99e925cd0acfacbf2ddc9"
+    artifact: "crates:ocpp-kit@0.9.0"   # from crates.io; the crate is the tree of git tag v0.9.0 (.cargo_vcs_info.json)
+    version: "0.9.0"             # 2026-11-28, crates.io (git tag v0.9.0)
+    revision: "83baa6d67dbbbf879353ce4cda95b55881d23a0b"
     lock: "adapters/ocppkit/Cargo.lock"   # every crate by version and checksum
     transport: "its own RFC 6455 WebSocket and RFC 7692 compression, rustls"
-    latest: "0.3.0"
+    latest: "0.9.0"
     license: "MIT OR Apache-2.0"
     language: "Rust"
     independent_engine: true     # its own codec, engine and WebSocket; no code of go-ocpp
@@ -194,10 +194,10 @@ implementations:
     note: >-
       A Rust toolkit with a station, a CSMS and a local controller, the
       OCPP 2.1 SEND and CALLRESULTERROR message types and permessage-deflate
-      in both roles. Its station has security profiles 1 to 3 only (no
-      connection without credentials), so its pairings run with HTTP Basic
-      authentication (client.securityProfiles, contract 0.7). It has OCPP
-      2.1 NotifyWebPaymentStarted in the wrong direction (not declared).
+      in both roles. Its station has security profile 0 in OCPP 1.6 only
+      (2.x requires HTTP Basic at least, A00.FR.202), so its 2.x pairings
+      run with HTTP Basic authentication (client.securityProfiles, contract
+      0.7).
 
   seanlee:
     priority: P2
