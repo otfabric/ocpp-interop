@@ -25,11 +25,11 @@ ARG DEBIAN_DIGEST=sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c516
 # ---------------------------------------------------------------------------
 FROM ${BASE_REGISTRY}/golang:1.27.2-trixie@${GOLANG_DIGEST} AS build
 
-# The release pin: tag v0.3.0 of seanlee0923/ocpp, which is the Go module
+# The release pin: tag v0.9.1 of seanlee0923/ocpp, which is the Go module
 # version, and its commit. A candidate build ("make candidate-seanlee
 # CANDIDATE_VERSION=... CANDIDATE_SHA=...") overrides both.
-ARG UPSTREAM_VERSION=v0.3.0
-ARG UPSTREAM_SHA=7e3759d106605a11e4e3f1ce45fc44e6f595cd3c
+ARG UPSTREAM_VERSION=v0.9.1
+ARG UPSTREAM_SHA=b0c81e2e7191e157f163e5f0790083bfc2b2a65d
 ARG ADAPTER_VERSION=dev
 ARG GOPROXY=https://proxy.golang.org
 

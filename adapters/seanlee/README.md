@@ -7,13 +7,13 @@ OCPP 1.6J, 2.0.1 and 2.1 reference CSMS and station built on
 | | |
 |---|---|
 | Upstream | seanlee0923/ocpp (Go): its own OCPP-J framing (package `protocol`), message types and validation code generated from the OCA JSON schemas (`v16`, `v201`, `v21`), the CSMS (`csms`) and the station (`station`) |
-| Version | v0.3.0, released 2026-08-13 (git tag `v0.3.0`, commit `7e3759d106605a11e4e3f1ce45fc44e6f595cd3c`), the Go module `github.com/seanlee0923/ocpp@v0.3.0` |
+| Version | v0.9.1, released 2026-12-14 (git tag `v0.9.1`, commit `b0c81e2e7191e157f163e5f0790083bfc2b2a65d`), the Go module `github.com/seanlee0923/ocpp@v0.9.1` |
 | Independence | Its own engine; the message types are generated from the OCA schemas by its own generator ([seanlee0923/ocpp-schema-gen](https://github.com/seanlee0923/ocpp-schema-gen)). No code of another reference here |
 | Transport | [gorilla/websocket](https://github.com/gorilla/websocket) 1.5.3 |
 | Other modules in the binary | google/uuid 1.6.0 (message ids). These are the versions seanlee0923/ocpp's go.mod requires |
 | Licences | seanlee0923/ocpp MIT; gorilla/websocket BSD-2-Clause; google/uuid and the Go standard library BSD-3-Clause |
 | Base images | `golang:1.27.2-trixie` (build), `debian:trixie-slim` (runtime), pinned by digest in the [Dockerfile](Dockerfile) |
-| OCPP | 1.6J (without the Security Whitepaper messages), 2.0.1 and 2.1, both roles, security profiles 0 to 3. No compression, no SEND from either role, no CALLRESULTERROR (see below) |
+| OCPP | 1.6J (with the Security Whitepaper messages), 2.0.1 and 2.1, both roles, security profiles 0 to 3. No compression, no SEND from either role, no CALLRESULTERROR sent (see below) |
 
 The adapter code is MIT. `/licenses` in the image holds the licence files of
 every module in the binary (listed in `/licenses/BUNDLED-MODULES.txt`), Go's
@@ -45,10 +45,11 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
   generated payload types. The fixtures and the contract are JSON, so
   [actions_gen.go](actions_gen.go), written by [gen](gen/main.go) from the
   library's `v16`, `v201` and `v21` packages, instantiates them for every
-  action it has types for (28, 64 and 91), and [ops.go](ops.go) turns a JSON
+  action it has types for (39, 64 and 91), and [ops.go](ops.go) turns a JSON
   request into the action's request type and the confirmation back into
   JSON. Every request and answer goes through those types and the generated
-  validation.
+  validation; a JSON request is checked and decoded with
+  `protocol.DecodePayload`, as the library's handlers do.
 - **`server`**: `csms.Server` (an `http.Handler`) for the one version of
   `--version`, served by the adapter's `http.Server` (TLS for profiles 2 and
   3). `csms.SecurityConfig` has the profile and an `Authenticator` that
@@ -62,6 +63,8 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
 - **`client`**: `station.Station` with one connection attempt (no
   `ReconnectPolicy`), `BasicCredentials` for profiles 1 and 2 and a
   `tls.Config` for 2 and 3. `call` and `client <Action>` use `station.Call`.
+  `Station.Stop` sends the close frame 1000 "station stopped", which `client
+  run` reports in `connection-closed` when it ends the connection itself.
 - **Answers**: a typed handler for every action the role receives answers
   from the fixture, a `callError` answer as a `csms.CallError` or
   `station.CallError` with the fixture's code. `NotImplemented` for an
@@ -78,22 +81,16 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
 - **SEND**: the CSMS takes the OCPP 2.1 SEND NotifyPeriodicEventStream
   (`csms.HandleSend`), but neither role can send one, and the station
   ignores one it receives. `send` is `false`.
-- **CALLRESULTERROR**: the library has no message type 5; `callResultError`
-  is `false`.
-- **OCPP 1.6 Security Whitepaper messages** (SecurityEventNotification,
-  SignCertificate, CertificateSigned, InstallCertificate, ...): the `v16`
-  package has the 28 actions of OCPP 1.6 only. Not declared.
+- **CALLRESULTERROR**: the library takes one (`OnCallResultError`, since
+  v0.5.0) but never sends one: a CALLRESULT that fails validation is refused
+  to the caller only. `callResultError` is `false`.
 - **An unknown identity** is refused with HTTP 401 (403 at profile 3), not
   the 404 the contract asks for; the event has the right reason.
 - **`--station ""`**: `station.Config` requires an identity and appends it
   to the URL; exits 5.
-- **The close frame of the station**: `Station.Stop` closes the TCP
-  connection without a close frame; `client run` reports `connection-closed`
-  with `code` and `reason` `null`.
-- **`protocol-error` events**: the library has no hook for a frame it cannot
-  read.
-- **Integers with a zero fraction**: the CSMS validates `20000.0` as an
-  integer (draft-06) but cannot decode it into its Go `int`, and answers
-  `FormatViolation`; the everest station sends NotifyEVChargingNeeds so in
-  2.0.1 (tests/known-bugs.tsv,
-  [seanlee0923/ocpp#2](https://github.com/seanlee0923/ocpp/issues/2)).
+- **`protocol-error` events**: the library shows every raw frame
+  (`OnFrame`, since v0.5.0) but does not say which inbound frame it could
+  not read, and the adapter does not parse frames itself.
+- **Station keepalive**: since v0.8.0 the station pings every 30 s and
+  closes the connection after 90 s without any frame from the CSMS (the
+  library's default, kept).

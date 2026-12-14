@@ -178,7 +178,7 @@ licence files.
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| seanlee0923/ocpp | v0.3.0 | MIT | https://github.com/seanlee0923/ocpp |
+| seanlee0923/ocpp | v0.9.1 | MIT | https://github.com/seanlee0923/ocpp |
 | gorilla/websocket | v1.5.3 | BSD-2-Clause | https://github.com/gorilla/websocket |
 | google/uuid | v1.6.0 | BSD-3-Clause | https://github.com/google/uuid |
 | Go standard library and runtime | 1.27.2 | BSD-3-Clause | https://go.dev |

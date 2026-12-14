@@ -55,14 +55,13 @@ type actionOps struct {
 	csmsHandleSnd func(r *csms.Router, take sendFunc) error
 }
 
-// decodeRequest is the request in the action's type, after the schema check
-// the library makes of what it receives (ValidateJSON).
+// decodeRequest is the request in the action's type, checked and decoded as
+// the library's typed handlers treat what they receive
+// (protocol.DecodePayload: the schema check, then a decode that takes an
+// integer written with a zero fraction, as draft-06 allows).
 func decodeRequest[Q protocol.Payload](raw json.RawMessage) (Q, error) {
-	var q Q
-	if err := q.ValidateJSON(raw); err != nil {
-		return q, &requestError{err}
-	}
-	if err := json.Unmarshal(raw, &q); err != nil {
+	q, err := protocol.DecodePayload[Q](raw)
+	if err != nil {
 		return q, &requestError{err}
 	}
 	return q, nil
@@ -141,7 +140,7 @@ func callOps[Q, C protocol.Payload]() actionOps {
 				if err != nil {
 					var ae *answerError
 					if errors.As(err, &ae) {
-						return zero, &station.CallError{Code: ae.code, Description: ae.description,
+						return zero, &station.CallError{Code: protocol.ErrorCode(ae.code), Description: ae.description,
 							Details: json.RawMessage(`{}`)}
 					}
 					return zero, err

@@ -205,12 +205,12 @@ implementations:
     upstream: "seanlee0923/ocpp"
     repository: "https://github.com/seanlee0923/ocpp"
     module: "github.com/seanlee0923/ocpp"
-    artifact: "go:github.com/seanlee0923/ocpp@v0.3.0"   # from proxy.golang.org; the module is the tree of the tag
-    version: "v0.3.0"            # 2026-08-13, git tag (the Go module version)
-    revision: "7e3759d106605a11e4e3f1ce45fc44e6f595cd3c"
+    artifact: "go:github.com/seanlee0923/ocpp@v0.9.1"   # from proxy.golang.org; the module is the tree of the tag
+    version: "v0.9.1"            # 2026-12-14, git tag (the Go module version)
+    revision: "b0c81e2e7191e157f163e5f0790083bfc2b2a65d"
     lock: "adapters/seanlee/go.mod"   # with go.sum: every module by version and checksum
     transport: "gorilla/websocket 1.5.3"
-    latest: "v0.3.0"
+    latest: "v0.9.1"
     license: "MIT"
     language: "Go"
     independent_engine: true     # its own framing, routing and generated types; no code of go-ocpp
@@ -220,9 +220,10 @@ implementations:
     note: >-
       A Go library with a CSMS (package csms) and a station (package
       station), message types and validation generated from the OCA JSON
-      schemas, security profiles 0 to 3. No compression, no CALLRESULTERROR;
-      its CSMS takes OCPP 2.1 SENDs but neither role sends one. OCPP 1.6
-      without the Security Whitepaper messages.
+      schemas, security profiles 0 to 3. No compression; it takes a
+      CALLRESULTERROR but never sends one, and its CSMS takes OCPP 2.1 SENDs
+      but neither role sends one. OCPP 1.6 with the Security Whitepaper
+      messages (since v0.7.0).
 
 # OT Fabric's own stacks. Not independent implementations, not in a release of
 # this repository or its manifest.json: see own/<library>/README.md.
