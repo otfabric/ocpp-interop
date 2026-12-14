@@ -153,7 +153,7 @@ and are not in the binary.
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| hupe1980/ocpp-kit | 0.3.0 | MIT OR Apache-2.0 | https://github.com/hupe1980/ocpp-kit |
+| hupe1980/ocpp-kit | 0.9.0 | MIT OR Apache-2.0 | https://github.com/hupe1980/ocpp-kit |
 | tokio | 1.54.1 | MIT | https://github.com/tokio-rs/tokio |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls |
 | ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring |

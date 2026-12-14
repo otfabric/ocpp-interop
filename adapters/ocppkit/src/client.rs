@@ -15,7 +15,7 @@ use crate::control::{self, ControlHandler};
 use crate::endpoint::{Endpoint, FixtureHandler};
 use crate::fixture::Fixture;
 use crate::out::{ResultDoc, event};
-use crate::server::engine_config;
+use crate::server::{close_fields, engine_config};
 use crate::{ADAPTER, tls};
 
 pub struct ConnectOptions {
@@ -28,12 +28,14 @@ pub struct ConnectOptions {
     pub connect_timeout: Duration,
 }
 
-/// Opens the station's connection: one attempt, no reconnect.
+/// Opens the station's connection: one attempt, no reconnect. With the
+/// handle, whether permessage-deflate was negotiated (Event::Connected), or
+/// None if the event was not seen.
 pub async fn connect(
     opts: ConnectOptions,
     endpoint: Arc<Endpoint>,
     fixture: &Fixture,
-) -> Result<Handle, String> {
+) -> Result<(Handle, Option<bool>), String> {
     let version: Version = opts.version.parse().expect("checked");
     let mut builder = Station::builder()
         .identity(&opts.station)
@@ -45,6 +47,9 @@ pub async fn connect(
         .engine_config(engine_config(Role::ChargingStation, version))
         .handler(FixtureHandler(endpoint));
     match opts.profile {
+        // OCPP 1.6 without the Security Whitepaper; ocpp-kit refuses it for
+        // a station that offers a 2.x version (A00.FR.202), checked before.
+        0 => builder = builder.security_profile(SecurityProfile::Unsecured),
         1 => builder = builder.security_profile(SecurityProfile::BasicAuth),
         2 => builder = builder.security_profile(SecurityProfile::TlsBasicAuth),
         3 => builder = builder.security_profile(SecurityProfile::TlsClientCertificate),
@@ -63,8 +68,9 @@ pub async fn connect(
     let mut events = handle.events();
     let deadline = Instant::now() + opts.connect_timeout;
     loop {
-        if handle.state().connected {
-            return Ok(handle);
+        if let Some(ended) = handle.ended() {
+            handle.shutdown(Duration::from_millis(100)).await;
+            return Err(ended.to_string());
         }
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -74,11 +80,17 @@ pub async fn connect(
             );
         }
         match tokio::time::timeout(left.min(Duration::from_millis(50)), events.recv()).await {
-            Ok(Ok(Event::Connected { .. })) => return Ok(handle),
+            Ok(Ok(Event::Connected { compressed, .. })) => return Ok((handle, Some(compressed))),
             Ok(Ok(Event::Disconnected { reason })) => {
                 handle.shutdown(Duration::from_millis(100)).await;
-                return Err(reason);
+                return Err(reason.to_string());
             }
+            Ok(Ok(Event::ConnectFailed { error, .. })) => {
+                handle.shutdown(Duration::from_millis(100)).await;
+                return Err(error.to_string());
+            }
+            // The event was missed (the channel lagged): the state says so.
+            _ if handle.state().connected => return Ok((handle, None)),
             _ => {}
         }
     }
@@ -106,7 +118,7 @@ pub async fn one_shot(
         return crate::out::exit_code_of(&check.err_code);
     }
     let mut doc = match connect(opts, endpoint.clone(), &fixture).await {
-        Ok(handle) => {
+        Ok((handle, _)) => {
             let doc = endpoint
                 .execute(&station, action, payload, timeout_ms, Some(handle.clone()))
                 .await;
@@ -139,9 +151,9 @@ pub async fn run(
     let endpoint = Endpoint::new(&opts.version, fixture.clone(), "station", true);
     let station = opts.station.clone();
     let version = opts.version.clone();
-    let compression = opts.compression;
+    let offered = opts.compression;
     let url = format!("{}/{}", opts.base, opts.station);
-    let handle = match connect(opts, endpoint.clone(), &fixture).await {
+    let (handle, compressed) = match connect(opts, endpoint.clone(), &fixture).await {
         Ok(h) => h,
         Err(e) => {
             event(
@@ -154,21 +166,20 @@ pub async fn run(
         }
     };
     endpoint.watch(station.clone(), &handle);
-    // ocpp-kit does not say whether permessage-deflate was negotiated.
+    // Event::Connected says whether permessage-deflate was negotiated; not
+    // offered, it was not.
+    let compression = match compressed {
+        Some(c) => json!(c),
+        None if !offered => json!(false),
+        None => Value::Null,
+    };
     event(
         "connection-opened",
         Some(&station),
         vec![
             ("subprotocol", json!(format!("ocpp{version}"))),
             ("remote", json!(url)),
-            (
-                "compression",
-                if compression {
-                    Value::Null
-                } else {
-                    json!(false)
-                },
-            ),
+            ("compression", compression),
         ],
     );
     let control_handle = handle.clone();
@@ -234,8 +245,10 @@ pub async fn run(
     let lost = async {
         loop {
             match events.recv().await {
-                Ok(Event::Disconnected { .. }) => return,
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                Ok(Event::Disconnected { reason }) => return close_fields(&reason),
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                    return vec![("code", Value::Null), ("reason", Value::Null)];
+                }
                 _ => {}
             }
         }
@@ -248,24 +261,22 @@ pub async fn run(
         }
     };
     let was_lost = tokio::select! {
-        _ = term.recv() => false,
-        _ = int.recv() => false,
-        _ = hold => false,
-        _ = lost => true,
+        _ = term.recv() => None,
+        _ = int.recv() => None,
+        _ = hold => None,
+        fields = lost => Some(fields),
     };
     let _ = std::fs::remove_file(&ready_file);
     control.abort();
-    if was_lost {
-        // ocpp-kit reports the reason for logs only, not the close frame.
-        event(
-            "connection-closed",
-            Some(&station),
-            vec![("code", Value::Null), ("reason", Value::Null)],
-        );
+    if let Some(fields) = was_lost {
+        // The CSMS's close frame, when it sent one (DisconnectReason::PeerClosed).
+        event("connection-closed", Some(&station), fields);
         event("stopped", None, vec![]);
         return 1;
     }
     handle.shutdown(Duration::from_secs(5)).await;
+    // This end closed the connection: ocpp-kit does not report the close
+    // frame it sent.
     event(
         "connection-closed",
         Some(&station),
