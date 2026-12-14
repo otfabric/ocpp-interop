@@ -38,20 +38,20 @@ USAGE = """usage:
 # What the self-tests exercise (scripts/smoke.sh, scripts/interop.sh), per
 # version: every action of the version, in the direction the specification
 # gives it (validate_fixtures.ACTIONS, scripts/validate-fixtures.py), less
-# what ocpp 2.1.0 cannot exchange. The baseline fixtures have a sample and an
+# what ocpp 2.2.0 cannot exchange. The baseline fixtures have a sample and an
 # answer for each. Nothing else is declared (REQUIREMENTS.md R4.2).
 #
 # Not sent, by the station of OCPP 2.1:
-# - BatterySwap: ocpp 2.1.0 writes the battery fields soC and soH as SoC and
+# - BatterySwap: ocpp 2.2.0 writes the battery fields soC and soH as SoC and
 #   soh (charge_point.snake_to_camel_case), which its own validation refuses;
-# - NotifyPeriodicEventStream: a SEND, which ocpp 2.1.0 has no frame for.
+# - NotifyPeriodicEventStream: a SEND, which ocpp 2.2.0 has no frame for.
 NOT_SENT = {"1.6": {"station": set(), "csms": set()},
             "2.0.1": {"station": set(), "csms": set()},
             "2.1": {"station": {"BatterySwap", "NotifyPeriodicEventStream"}, "csms": set()}}
 
 
 # Not answered, by the CSMS of OCPP 2.1:
-# - NotifyPeriodicEventStream: a SEND, which ocpp 2.1.0 cannot read.
+# - NotifyPeriodicEventStream: a SEND, which ocpp 2.2.0 cannot read.
 # The CSMS answers BatterySwap (its incoming conversion is camel_to_snake_case,
 # whose result the handler does not use; the schema validation is of the
 # payload as received): the everest station sends it in the self-tests.
@@ -233,14 +233,16 @@ def version_capabilities(version: str) -> dict:
     ]
     if version == "2.1":
         notes[1] = (
-            "An endpoint does not answer an OCPP 2.1 CALL whose action has no fixture entry: ocpp 2.1.0 raises "
-            "neither NotImplemented nor NotSupported for 2.1 (charge_point._raise_key_error), so the sender "
-            "times out (tests/known-bugs.tsv; fixed on the upstream's master, unreleased).")
+            "An endpoint answers an OCPP 2.1 action without a fixture entry with NotImplemented if the action is "
+            "also part of OCPP 2.0.1, and with NotSupported otherwise: ocpp 2.2.0 checks a 2.1 action against "
+            "its 2.0.1 action list (charge_point._raise_key_error), so a 2.1-only action without a fixture entry "
+            "gets NotSupported (upstream behaviour; the self-tests exercise NotImplemented with "
+            "LogStatusNotification and ClearChargingProfile only).")
         notes += [
-            "No SEND and no CALLRESULTERROR: ocpp 2.1.0 knows the message types 2, 3 and 4 only "
+            "No SEND and no CALLRESULTERROR: ocpp 2.2.0 knows the message types 2, 3 and 4 only "
             "(ocpp.messages.MessageType). It has no NotifyPeriodicEventStream (a SEND), which is unsupported "
             "(exit 5), and drops a frame of type 5 or 6 it receives, which the adapter reports as protocol-error.",
-            "BatterySwap is not sent: ocpp 2.1.0 writes the battery fields soC and soH as SoC and soh "
+            "BatterySwap is not sent: ocpp 2.2.0 writes the battery fields soC and soH as SoC and soh "
             "(charge_point.snake_to_camel_case), which its own schema validation refuses.",
         ]
     actions = declared(version)

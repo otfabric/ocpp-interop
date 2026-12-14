@@ -7,8 +7,8 @@ OCPP 1.6J, 2.0.1 and 2.1 reference CSMS and station built on
 | | |
 |---|---|
 | Upstream | The Mobility House ocpp (Python), its own protocol engine |
-| Version | 2.1.0, released 2025-07-16 (git tag `2.1.0`, commit `91f4f89140a2198dc5a300cfea88d947ac91ae28`) |
-| Artifact | `ocpp-2.1.0-py3-none-any.whl` from PyPI, `sha256:0e452c14c21e2995431334ce1513d5ad8246ecb5c8fb90ed4143e2ecdd9e2845`. Its `ocpp/` tree is identical to the git tag |
+| Version | 2.2.0, released 2026-11-28 (git tag `2.2.0`, commit `b141ce5e6ab8cac949f2304238d29805ed110e87`) |
+| Artifact | `ocpp-2.2.0-py3-none-any.whl` from PyPI, `sha256:af7c0c0cb9f47abd1e343a92c44daa11a307f169de368cd3ec613c33968f1997`. Its `ocpp/` tree is identical to the git tag |
 | Transport | [websockets](https://github.com/python-websockets/websockets) 17.2: the ocpp package has none of its own; its documentation and examples use websockets |
 | Other dependencies | jsonschema 4.26.0 (the upstream's only dependency) with attrs, jsonschema-specifications, referencing and rpds-py |
 | Licences | ocpp MIT; websockets BSD-3-Clause; jsonschema and its dependencies MIT; Python PSF-2.0. The OCA JSON schemas inside the ocpp package are CC BY-ND 4.0 and are used unmodified |
@@ -30,7 +30,8 @@ dependencies from PyPI without hashes, keeps websockets at the pin, and
 fails if the installed version is not the requested one. `UPSTREAM_SHA` is
 recorded as `upstream.revision`; PyPI cannot prove it.
 
-`OCPP_INTEROP_LOG_LEVEL=INFO` shows the upstream's frame log on stderr.
+`OCPP_INTEROP_LOG_LEVEL=DEBUG` shows the upstream's frame log on stderr
+(INFO up to ocpp 2.1.0; DEBUG since 2.2.0).
 
 ## How the upstream is used
 
@@ -55,8 +56,9 @@ to:
 
 Sending: the payload becomes the upstream's `call` dataclass of the version
 (keys converted with the upstream's `camel_to_snake_case`, then matched to
-the dataclass's own field names: ocpp 2.1.0 names two 2.1 fields
-`iso_15118_...`, which `camel_to_snake_case` writes `iso15118_...`) and goes
+the dataclass's own field names: ocpp 2.2.0 names one 2.1 field
+`iso_15118_schema_version`, which `camel_to_snake_case` writes
+`iso15118_schema_version`) and goes
 out with `ChargePoint.call(..., suppress=False)`, which validates
 it against the OCA schema first (`invalid-request` when that fails). The
 response is the upstream's `call_result` dataclass, written back with the
@@ -106,11 +108,11 @@ have a sample and an answer for each.
 OCPP 2.1 action except NotifyPeriodicEventStream, and validates against the
 OCA 2.1 schemas it bundles (identical to those of OCPP 2.1 Edition 2). Its
 engine knows the OCPP-J message types CALL, CALLRESULT and CALLERROR only
-([`ocpp.messages.MessageType`](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/messages.py#L69-L79)):
+([`ocpp.messages.MessageType`](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/messages.py#L73-L83)):
 
 - it cannot send a SEND, so NotifyPeriodicEventStream is unsupported (exit 5);
 - a received SEND (6) or CALLRESULTERROR (5) does not unpack
-  ([`unpack`](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/messages.py#L82-L117)):
+  ([`unpack`](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/messages.py#L86-L125)):
   the upstream logs and drops it, and the adapter reports a `protocol-error`;
 - it never sends a CALLRESULTERROR.
 
@@ -123,16 +125,21 @@ The features `send` and `callResultError` are therefore `false`.
   cannot be built. Recorded in
   [tests/known-bugs.tsv](../../tests/known-bugs.tsv); the station sends it
   fine with `techInfo`.
-- OCPP 2.1: a CALL whose action has no handler gets no answer at all, so the
-  sender times out:
-  [`_raise_key_error`](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/charge_point.py#L161-L193)
-  raises NotImplemented or NotSupported for 1.6, 2.0 and 2.0.1 only. Fixed
-  on the upstream's master (ae716a1, #744), not released. Recorded in
-  [tests/known-bugs.tsv](../../tests/known-bugs.tsv).
+- OCPP 2.1: a CALL whose action has no handler is answered with
+  NotImplemented only if the action is also an OCPP 2.0.1 action:
+  [`_raise_key_error`](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/charge_point.py#L274-L306)
+  checks a 2.1 action against `ocpp.v201.enums.Action`, so an unhandled
+  2.1-only action (BatterySwap, the DER messages and the like) gets
+  NotSupported, the answer the upstream gives in 1.6 and 2.0.1 to an
+  action that is not part of the version, where the container contract
+  wants NotImplemented. Up to 2.1.0 it gave no answer at all for 2.1 (fixed by ae716a1,
+  #744, in 2.2.0). The self-tests leave LogStatusNotification and
+  ClearChargingProfile unanswered, which are 2.0.1 actions too, so no
+  self-test runs into it, and it is not in known-bugs.tsv.
 - OCPP 2.1: BatterySwap cannot be sent.
-  [`snake_to_camel_case`](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/charge_point.py#L57-L64)
+  [`snake_to_camel_case`](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/charge_point.py#L159-L170)
   writes the fields `soc` and `soh` of
-  [`BatteryDataType`](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/v21/datatypes.py#L129-L133)
+  [`BatteryDataType`](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/v21/datatypes.py#L129-L133)
   as `SoC` and `soh`, where the schema wants `soC` and `soH`, and the
   upstream's own validation refuses the request (`invalid-request`). The
   baseline sample is right: it has `soC` and `soH`, as the OCA 2.1 schema
@@ -141,20 +148,17 @@ The features `send` and `callResultError` are therefore `false`.
   upstream's `camel_to_snake_case` (`soC` becomes `soc`, `soH` `soh`, the
   dataclass's names), and `ChargePoint.call` writes it with
   `snake_to_camel_case`
-  ([L399](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/charge_point.py#L399))
+  ([L534](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/charge_point.py#L534))
   and validates the result
-  ([L414](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/charge_point.py#L414)):
+  ([L549](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/charge_point.py#L549)):
   "Additional properties are not allowed ('SoC', 'soh' were unexpected)".
-  Still so on master (b39291d,
-  2026-10-04). The station therefore does not declare BatterySwap. The CSMS
+  Still so in 2.2.0. The station therefore does not declare BatterySwap. The CSMS
   answers one: the everest station sends it in the self-tests (since
   v0.4.1; before, no adapter declared sending it, so the CSMS did not
   declare handling it).
 - OCPP 2.1: more field names that `snake_to_camel_case` does not write as
   the OCA schema spells them, so a payload with one of them fails the
-  upstream's own validation, whichever end builds it: `receiptUrl` of
-  NotifySettlement (request and response; written `receiptURL`, because of
-  the `_url` to `URL` rule for `responderURL`), the per-phase fields
+  upstream's own validation, whichever end builds it: the per-phase fields
   `limit_L2`, `setpoint_L3` and the like of `ChargingSchedulePeriodType`,
   `ChargingScheduleUpdateType` (UpdateDynamicSchedule,
   PullDynamicScheduleUpdate), `V2XChargingParametersType` and
@@ -162,7 +166,8 @@ The features `send` and `callResultError` are therefore `false`.
   (`fixedPf...`) of the DER control messages, `prioritizedEMAIDs`
   (`prioritizedEmaids`) of Get15118EVCertificate, `taxRuleID`, `soC` of
   `LimitAtSoCType`, and others
-  ([`snake_to_camel_case`](https://github.com/mobilityhouse/ocpp/blob/91f4f89140a2198dc5a300cfea88d947ac91ae28/ocpp/charge_point.py#L46-L80)).
-  The baseline's 2.1 samples and answers use none of these optional fields
-  (NotifySettlement is answered with `receiptId` only), so no self-test
-  runs into them, and they are not in known-bugs.tsv.
+  ([`snake_to_camel_case`](https://github.com/mobilityhouse/ocpp/blob/b141ce5e6ab8cac949f2304238d29805ed110e87/ocpp/charge_point.py#L147-L184)).
+  The baseline's 2.1 samples and answers use none of these optional fields,
+  so no self-test runs into them, and they are not in known-bugs.tsv.
+  `receiptUrl` of NotifySettlement, written `receiptURL` up to 2.1.0, is
+  right since 2.2.0 (#780).

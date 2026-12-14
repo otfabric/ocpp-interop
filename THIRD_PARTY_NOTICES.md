@@ -35,8 +35,8 @@ Base image `python:3.14.8-slim-trixie` (Debian trixie, CPython 3.14.8).
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| ocpp (The Mobility House) | 2.1.0 | MIT | https://github.com/mobilityhouse/ocpp |
-| OCA OCPP JSON schemas (inside the ocpp package: 1.6, 2.0.1, 2.1) | as shipped by ocpp 2.1.0 | CC BY-ND 4.0, © Open Charge Alliance; unmodified | https://openchargealliance.org |
+| ocpp (The Mobility House) | 2.2.0 | MIT | https://github.com/mobilityhouse/ocpp |
+| OCA OCPP JSON schemas (inside the ocpp package: 1.6, 2.0.1, 2.1) | as shipped by ocpp 2.2.0 | CC BY-ND 4.0, © Open Charge Alliance; unmodified | https://openchargealliance.org |
 | websockets | 17.2 | BSD-3-Clause | https://github.com/python-websockets/websockets |
 | jsonschema | 4.26.0 | MIT | https://github.com/python-jsonschema/jsonschema |
 | jsonschema-specifications | 2025.9.1 | MIT | https://github.com/python-jsonschema/jsonschema-specifications |

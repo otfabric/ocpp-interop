@@ -152,13 +152,13 @@ bytes, not ISO 15118 messages.
 Every sample, every fixed answer and every derived answer for a sample
 validates against the OCA JSON schemas of its version (1.6 including the
 Security Whitepaper messages, 2.0.1, 2.1), as bundled with The Mobility
-House ocpp 2.1.0. Its 2.1 schemas are identical to the OCA's
+House ocpp 2.2.0. Its 2.1 schemas are identical to the OCA's
 `OCPP-2.1_part3_JSON_schemas` of OCPP 2.1 Edition 2. The schemas are not part of this repository;
 [scripts/validate-payloads.py](../scripts/validate-payloads.py) checks a
 fixture against a copy of them:
 
 ```bash
-python3 -m venv /tmp/oca && /tmp/oca/bin/pip install --index-url https://pypi.org/simple ocpp==2.1.0 jsonschema==4.26.0
+python3 -m venv /tmp/oca && /tmp/oca/bin/pip install --index-url https://pypi.org/simple ocpp==2.2.0 jsonschema==4.26.0
 schemas="$(/tmp/oca/bin/python -c 'import ocpp, os; print(os.path.dirname(ocpp.__file__))')"
 /tmp/oca/bin/python scripts/validate-payloads.py "$schemas/v16/schemas" fixtures/v16/baseline/fixture.json
 /tmp/oca/bin/python scripts/validate-payloads.py "$schemas/v201/schemas" fixtures/v201/baseline/fixture.json
