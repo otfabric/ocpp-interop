@@ -88,13 +88,16 @@ built from source, and libwebsockets as a shared library;
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| libocpp (EVerest, `lib/everest/ocpp` of everest-core) | everest-core 2026.02.2 (libocpp 0.31.1) | Apache-2.0 | https://github.com/EVerest/everest-core |
-| EVerest liblog, libtimer, everest-sqlite, libevse-security (`lib/everest/log`, `timer`, `sqlite`, `evse_security`) | everest-core 2026.02.2 | Apache-2.0 | https://github.com/EVerest/everest-core |
+| libocpp (EVerest, `lib/everest/ocpp` of everest-core) | everest-core 2026.10.1 (libocpp 0.31.1) | Apache-2.0 | https://github.com/EVerest/everest-core |
+| EVerest liblog, everest-date, libtimer, everest-util, everest-sqlite, libevse-security (`lib/everest/log`, `date`, `timer`, `util`, `sqlite`, `evse_security`) | everest-core 2026.10.1 | Apache-2.0 | https://github.com/EVerest/everest-core |
 | WebSocket++ `uri.hpp` and `base64.hpp` (bundled in libocpp's `3rd_party/websocketpp_utils`) | as bundled | BSD-3-Clause (the licence is in the headers) | https://github.com/zaphoyd/websocketpp |
-| libwebsockets | 4.5.2 | MIT (some bundled sources BSD-3-Clause, BSD-2-Clause; see its LICENSE) | https://github.com/warmcat/libwebsockets |
+| libwebsockets | 5.0.0 | MIT (some bundled sources BSD-3-Clause, BSD-2-Clause; see its LICENSE) | https://github.com/warmcat/libwebsockets |
 | nlohmann/json | 3.12.0 | MIT | https://github.com/nlohmann/json |
-| json-schema-validator (pboettch) | 2.4.0 | MIT | https://github.com/pboettch/json-schema-validator |
-| date (Howard Hinnant) | 3.0.4 | MIT | https://github.com/HowardHinnant/date |
+| json-schema-validator (pboettch) | 2.4.1 | MIT | https://github.com/pboettch/json-schema-validator |
+| date (Howard Hinnant) | 3.0.5 | MIT | https://github.com/HowardHinnant/date |
+| rapidyaml (ryml), with its bundled copy of c4core | 0.16.0 | MIT | https://github.com/biojppm/rapidyaml |
+| debugbreak (bundled in rapidyaml's c4core) | as bundled | BSD-2-Clause (the licence is in the header) | https://github.com/scottt/debugbreak |
+| fast_float (bundled in rapidyaml's c4core) | as bundled | MIT (fast_float is MIT, Apache-2.0 or BSL-1.0; the bundled header carries the MIT notice) | https://github.com/fastfloat/fast_float |
 | Boost (log and the libraries it uses: thread, filesystem, regex, chrono, atomic; Debian's static libraries) | 1.83 | BSL-1.0 | https://www.boost.org |
 
 ## `ocpp-interop-citrineos`

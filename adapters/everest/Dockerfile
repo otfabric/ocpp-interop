@@ -9,11 +9,12 @@
 # (lib/everest/ocpp) since the standalone EVerest/libocpp repository was
 # archived. The pin is UPSTREAM_VERSION below (the everest-core release tag)
 # and UPSTREAM_SHA (its commit), mirrored in versions.yaml. The build compiles
-# libocpp and the four EVerest libraries it links (log, timer, sqlite,
-# evse_security) from that tree, and the adapter (MIT) against them; nothing
-# else of everest-core is built. libocpp's own third-party dependencies are
-# built from the tags its lib/everest/ocpp/dependencies.yaml names, each
-# checked against its commit; Boost, OpenSSL and SQLite are Debian's.
+# libocpp and the six EVerest libraries it links (log, date, timer, util,
+# sqlite, evse_security) from that tree, and the adapter (MIT) against them;
+# nothing else of everest-core is built. libocpp's own third-party
+# dependencies are built from the tags everest-core's dependencies.yaml names
+# for them (the entries whose cmake_condition includes EVEREST_BUILD_OCPP),
+# each checked against its commit; Boost, OpenSSL and SQLite are Debian's.
 
 # Where the base images come from. They are pinned by digest, so a mirror of
 # Docker Hub serves exactly the same images (see the Makefile).
@@ -44,9 +45,12 @@ RUN printf '%s\n' '#!/bin/sh' 'set -eu' \
         > /usr/local/bin/fetch \
     && chmod +x /usr/local/bin/fetch
 
-# libocpp's third-party dependencies, at the tags of
-# lib/everest/ocpp/dependencies.yaml of the pinned everest-core release, with
-# the options it gives them.
+# libocpp's third-party dependencies, at the tags of dependencies.yaml of the
+# pinned everest-core release (since 2026.10.0 one file at the root of the
+# tree; lib/everest/ocpp/dependencies.yaml is gone), with the options it gives
+# them. Adapter's choice: json-schema-validator and date are built as static
+# libraries (dependencies.yaml builds date shared), so that libwebsockets
+# stays the only shared library in the image.
 WORKDIR /src
 RUN set -eu; \
     fetch https://github.com/nlohmann/json v3.12.0 55f93686c01528224f448c19128836e7df245f72 json; \
@@ -54,21 +58,21 @@ RUN set -eu; \
         -DJSON_BuildTests=OFF -DJSON_MultipleHeaders=ON; \
     cmake --build json/build --target install
 RUN set -eu; \
-    fetch https://github.com/pboettch/json-schema-validator 2.4.0 c780404a84dd9ba978ba26bc58d17cb43fa7bc80 json-schema-validator; \
+    fetch https://github.com/pboettch/json-schema-validator 2.4.1 9abddfa905bb4889cc4ae55f87adcaa71dd3bc23 json-schema-validator; \
     cmake -S json-schema-validator -B json-schema-validator/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/opt/deps -DCMAKE_PREFIX_PATH=/opt/deps -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
         -DJSON_VALIDATOR_INSTALL=ON -DJSON_VALIDATOR_BUILD_TESTS=OFF -DJSON_VALIDATOR_BUILD_EXAMPLES=OFF \
-        -DJSON_VALIDATOR_BUILD_SHARED_LIBS=OFF; \
+        -DJSON_VALIDATOR_SHARED_LIBS=OFF; \
     cmake --build json-schema-validator/build --target install
 RUN set -eu; \
-    fetch https://github.com/HowardHinnant/date v3.0.4 f94b8f36c6180be0021876c4a397a054fe50c6f2 date; \
+    fetch https://github.com/HowardHinnant/date v3.0.5 179a6b921ccd6179b5b04dce812a89f71a51b4df date; \
     cmake -S date -B date/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/deps \
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
         -DBUILD_TZ_LIB=ON -DHAS_REMOTE_API=0 -DUSE_AUTOLOAD=0 -DUSE_SYSTEM_TZ_DB=ON; \
     cmake --build date/build --target install
 # libwebsockets: libocpp links its shared library (target websockets_shared).
 RUN set -eu; \
-    fetch https://github.com/warmcat/libwebsockets v4.5.2 85c6f7959fd40d8aaf7a50be3c9b75f08389a01c libwebsockets; \
+    fetch https://github.com/warmcat/libwebsockets v5.0.0 2491a1b101283cf7886d05033345b7e821825319 libwebsockets; \
     cmake -S libwebsockets -B libwebsockets/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/opt/deps -DCMAKE_INSTALL_LIBDIR=lib \
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_POLICY_DEFAULT_CMP0077=NEW \
@@ -77,26 +81,34 @@ RUN set -eu; \
         -DLWS_WITH_SECURE_STREAMS=OFF -DLWS_WITH_STATIC=OFF -DLWS_WITH_LHP=OFF -DLWS_WITH_LEJP_CONF=OFF \
         -DLWS_WITH_MINIMAL_EXAMPLES=OFF -DLWS_WITH_CACHE_NSCOOKIEJAR=OFF -DLWS_WITHOUT_TESTAPPS=ON \
         -DLWS_WITHOUT_TEST_SERVER=ON -DLWS_WITHOUT_TEST_SERVER_EXTPOLL=ON -DLWS_WITHOUT_TEST_PING=ON \
-        -DLWS_WITHOUT_TEST_CLIENT=ON -DDISABLE_WERROR=ON; \
+        -DLWS_WITHOUT_TEST_CLIENT=ON -DDISABLE_WERROR=ON \
+        -DLWS_WITH_HTTP3=OFF -DLWS_WITH_DHT=OFF -DLWS_WITH_STUB=OFF; \
     cmake --build libwebsockets/build --target install
-# everest-cmake: the CMake helpers every EVerest library starts with (build
-# only). v0.6.0 is the release that was current when everest-core 2026.02.1,
-# the first release of its stable/2026.02 branch, was tagged (2026-07-16);
-# 2026.02.2 is a release of the same branch. everest-core itself fetches its
-# main branch.
-RUN fetch https://github.com/EVerest/everest-cmake v0.6.0 e378100829014ad4c3a721a7aa1c02ef56736c61 everest-cmake
+# rapidyaml (ryml): libocpp reads and writes its OCPP 1.6 key mappings with it
+# since everest-core 2026.10.0. It carries its own copy of c4core (ext/), with
+# debugbreak and fast_float; a static library.
+RUN set -eu; \
+    fetch https://github.com/biojppm/rapidyaml v0.16.0 f8ac8dd50f4f7916579d55a05ebf9c6488e52670 rapidyaml; \
+    cmake -S rapidyaml -B rapidyaml/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/deps \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DRYML_WITH_LEGACY_OPERATORS=ON; \
+    cmake --build rapidyaml/build --target install
+# everest-cmake: EVerest's CMake helpers (build only). v0.9.0 is the version
+# the root CMakeLists.txt of the pinned everest-core release requires and
+# fetches by this commit.
+RUN fetch https://github.com/EVerest/everest-cmake v0.9.0 22049a66a67ced7863a94d8310dd27c31e12618b everest-cmake
 
-# The release pin: everest-core release 2026.02.2 and its commit. A candidate
+# The release pin: everest-core release 2026.10.1 and its commit. A candidate
 # build ("make candidate-everest CANDIDATE_VERSION=... CANDIDATE_SHA=...")
-# overrides both. Only lib/everest of the tree is checked out.
-ARG UPSTREAM_VERSION=2026.02.2
-ARG UPSTREAM_SHA=45dba2c049223d05beb7611c75d59f6639c46ee0
+# overrides both. Only the libraries below and cmake/ (for ev-targets.cmake,
+# which the EVerest libraries call) of the tree are checked out.
+ARG UPSTREAM_VERSION=2026.10.1
+ARG UPSTREAM_SHA=6ec45dd0bf8aa104074d659aad5488dba393145d
 RUN set -eu; \
     echo "${UPSTREAM_SHA}" | grep -Eq '^[0-9a-f]{40}$'; \
     git -c advice.detachedHead=false clone -q --depth 1 --filter=blob:none --sparse \
         --branch "${UPSTREAM_VERSION}" https://github.com/EVerest/everest-core everest-core; \
-    git -C everest-core sparse-checkout set lib/everest/log lib/everest/timer lib/everest/sqlite \
-        lib/everest/evse_security lib/everest/ocpp; \
+    git -C everest-core sparse-checkout set cmake lib/everest/log lib/everest/date lib/everest/timer \
+        lib/everest/util lib/everest/sqlite lib/everest/evse_security lib/everest/ocpp; \
     got="$(git -C everest-core rev-parse HEAD)"; \
     [ "${got}" = "${UPSTREAM_SHA}" ] || { echo "everest-core ${UPSTREAM_VERSION} is ${got}, not ${UPSTREAM_SHA}" >&2; exit 1; }; \
     test -f everest-core/lib/everest/ocpp/include/ocpp/v21/messages/NotifyPeriodicEventStream.hpp
@@ -106,8 +118,8 @@ RUN set -eu; \
 # ---------------------------------------------------------------------------
 FROM deps AS build
 
-ARG UPSTREAM_VERSION=2026.02.2
-ARG UPSTREAM_SHA=45dba2c049223d05beb7611c75d59f6639c46ee0
+ARG UPSTREAM_VERSION=2026.10.1
+ARG UPSTREAM_SHA=6ec45dd0bf8aa104074d659aad5488dba393145d
 ARG ADAPTER_VERSION=dev
 # Parallel compile jobs. libocpp's OCPP 2.x sources need about 1 GiB of
 # memory each.
@@ -152,26 +164,38 @@ RUN set -eu; \
     done
 
 # The licence of everything in the executable. The EVerest libraries are
-# Apache-2.0 (everest-core has no NOTICE file); libocpp bundles two headers of
+# Apache-2.0 (everest-core has no NOTICE file; date and util have no LICENSE
+# of their own, the root LICENSE covers them); libocpp bundles two headers of
 # WebSocket++ (3rd_party/websocketpp_utils, BSD-3-Clause, the licence is in
-# the headers). Boost is Debian's static build (BSL-1.0).
+# the headers). rapidyaml is MIT and bundles c4core (MIT, same author),
+# debugbreak (BSD-2-Clause, the licence is in the header) and fast_float
+# (used under MIT, the notice heads fast_float_all.h). Boost is Debian's
+# static build (BSL-1.0).
 RUN set -eu; \
     copy() { dir="/out/licenses/$1"; shift; mkdir -p "${dir}"; cp "$@" "${dir}/"; }; \
     lib=/src/everest-core/lib/everest; \
     copy everest-core "${lib}/ocpp/LICENSE"; \
     for part in ocpp log timer sqlite evse_security; do test -f "${lib}/${part}/LICENSE"; done; \
+    cmp /src/everest-core/LICENSE "${lib}/ocpp/LICENSE"; \
     copy everest-core/ocpp/3rd_party/websocketpp_utils "${lib}/ocpp/3rd_party/websocketpp_utils/uri.hpp" \
         "${lib}/ocpp/3rd_party/websocketpp_utils/base64.hpp"; \
     copy nlohmann-json /src/json/LICENSE.MIT; \
     copy json-schema-validator /src/json-schema-validator/LICENSE; \
     copy date /src/date/LICENSE.txt; \
     copy libwebsockets /src/libwebsockets/LICENSE; \
+    ryml=/src/rapidyaml/ext/c4core.src/c4/ext; \
+    copy rapidyaml /src/rapidyaml/LICENSE.txt; \
+    copy rapidyaml/c4core/debugbreak "${ryml}/debugbreak/debugbreak.h"; \
+    mkdir -p /out/licenses/rapidyaml/c4core/fast_float; \
+    sed -n '1,47p' "${ryml}/fast_float_all.h" > /out/licenses/rapidyaml/c4core/fast_float/LICENSE-NOTICE.txt; \
+    grep -q 'MIT License' /out/licenses/rapidyaml/c4core/fast_float/LICENSE-NOTICE.txt; \
     copy boost /usr/share/doc/libboost1.83-dev/copyright; \
-    printf '%s\n' "everest-core ${UPSTREAM_VERSION} ${UPSTREAM_SHA} (lib/everest: ocpp, log, timer, sqlite, evse_security)" \
+    printf '%s\n' "everest-core ${UPSTREAM_VERSION} ${UPSTREAM_SHA} (lib/everest: ocpp, log, date, timer, util, sqlite, evse_security)" \
         "nlohmann/json v3.12.0 55f93686c01528224f448c19128836e7df245f72" \
-        "pboettch/json-schema-validator 2.4.0 c780404a84dd9ba978ba26bc58d17cb43fa7bc80" \
-        "HowardHinnant/date v3.0.4 f94b8f36c6180be0021876c4a397a054fe50c6f2" \
-        "warmcat/libwebsockets v4.5.2 85c6f7959fd40d8aaf7a50be3c9b75f08389a01c" \
+        "pboettch/json-schema-validator 2.4.1 9abddfa905bb4889cc4ae55f87adcaa71dd3bc23" \
+        "HowardHinnant/date v3.0.5 179a6b921ccd6179b5b04dce812a89f71a51b4df" \
+        "warmcat/libwebsockets v5.0.0 2491a1b101283cf7886d05033345b7e821825319" \
+        "biojppm/rapidyaml v0.16.0 f8ac8dd50f4f7916579d55a05ebf9c6488e52670 (with its copy of c4core, debugbreak, fast_float)" \
         "Debian trixie: $(dpkg-query -W -f '${Package} ${Version}, ' libboost1.83-dev libssl-dev libsqlite3-dev)" \
         > /out/licenses/BUNDLED.txt
 
@@ -197,7 +221,7 @@ COPY fixtures /fixtures
 LABEL org.opencontainers.image.title="ocpp-interop-everest" \
       org.opencontainers.image.description="OCPP 1.6J, 2.0.1 and 2.1 reference station built on EVerest libocpp" \
       org.opencontainers.image.source="https://github.com/otfabric/ocpp-interop" \
-      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND BSD-3-Clause AND BSL-1.0" \
+      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND BSL-1.0" \
       org.opencontainers.image.version="${ADAPTER_VERSION}"
 
 USER interop

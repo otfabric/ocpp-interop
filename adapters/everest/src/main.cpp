@@ -50,8 +50,8 @@ const char* usage_text = R"(usage:
 // - GetCertificateChainStatus (sent) and NotifyWebPaymentStarted (answered):
 //   ocpp::v2::MessageType has no such value, so libocpp's MessageQueue can
 //   neither send the CALL nor read a received one.
-// ReportDERControl has the same defect but stays declared, as before: the
-// failure is a known upstream bug (tests/known-bugs.tsv).
+// ReportDERControl had the same defect up to everest-core 2026.02.x; since
+// 2026.10.0 ocpp::v2::MessageType has it (everest-core 04ebcd2a, #2100).
 struct Declared {
     std::vector<std::string> sends;
     std::vector<std::string> handles;
@@ -118,10 +118,9 @@ std::vector<std::string> version_notes(const std::string& version) {
             "(ocpp::MessageTypeId). NotifyPeriodicEventStream (a SEND) is refused with exit 5; a frame of type 5 or 6 "
             "is reported as protocol-error and not answered.");
         notes.push_back(
-            "libocpp's ocpp::v2::MessageType has no ReportDERControl, GetCertificateChainStatus or "
-            "NotifyWebPaymentStarted although their structs exist: its MessageQueue cannot send them (the result is "
-            "`failed`) and cannot read a received CALL of them (answered NotImplemented). ReportDERControl is declared "
-            "and its failure is a known upstream defect (tests/known-bugs.tsv).");
+            "libocpp's ocpp::v2::MessageType has no GetCertificateChainStatus or NotifyWebPaymentStarted although "
+            "their structs exist: its MessageQueue cannot send them (the result is `failed`) and cannot read a "
+            "received CALL of them (answered NotImplemented), so they are not declared.");
         notes.push_back(
             "OCPP 2.0.1 and 2.1 share libocpp's ocpp::v2 types, which libocpp generates from the OCPP 2.1 schemas; "
             "2.1 adds the messages of ocpp::v21.");

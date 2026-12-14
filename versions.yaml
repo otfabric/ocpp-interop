@@ -98,12 +98,12 @@ implementations:
     status: built
     upstream: "EVerest libocpp"
     repository: "https://github.com/EVerest/everest-core"
-    artifact: "git:https://github.com/EVerest/everest-core@2026.02.2 (lib/everest/ocpp, log, timer, sqlite, evse_security)"
-    version: "2026.02.2"         # 2026-11-05, git tag of everest-core; its libocpp is project version 0.31.1
-    revision: "45dba2c049223d05beb7611c75d59f6639c46ee0"
+    artifact: "git:https://github.com/EVerest/everest-core@2026.10.1 (lib/everest/ocpp, log, date, timer, util, sqlite, evse_security)"
+    version: "2026.10.1"         # 2026-12-04, git tag of everest-core (stable/2026.10); its libocpp is project version 0.31.1
+    revision: "6ec45dd0bf8aa104074d659aad5488dba393145d"
     lock: "adapters/everest/Dockerfile"   # every source by tag and commit; Boost, OpenSSL, SQLite from Debian trixie
-    transport: "libwebsockets 4.5.2 (through libocpp's ocpp::Websocket)"
-    latest: "2026.02.2"          # the standalone EVerest/libocpp is archived (last release v0.31.1, 2025-12-11)
+    transport: "libwebsockets 5.0.0 (through libocpp's ocpp::Websocket)"
+    latest: "2026.10.1"          # the standalone EVerest/libocpp is archived (last release v0.31.1, 2025-12-11)
     license: "Apache-2.0"
     language: "C++"
     independent_engine: true
