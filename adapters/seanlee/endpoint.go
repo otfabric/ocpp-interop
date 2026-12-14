@@ -190,7 +190,7 @@ func (e *endpoint) execute(stationID, action string, payload map[string]any, tim
 	case errors.As(err, &cr):
 		code, desc, details = string(cr.Code), cr.Description, cr.Details
 	case errors.As(err, &sr):
-		code, desc, details = sr.Code, sr.Description, sr.Details
+		code, desc, details = string(sr.Code), sr.Description, sr.Details
 	case errors.As(err, &re):
 		return done(resultDoc{request: json.RawMessage(body), errCode: "invalid-request",
 			errMsg: "seanlee0923/ocpp refused the request: " + re.Error()})

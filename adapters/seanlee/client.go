@@ -148,8 +148,8 @@ type stationConn struct {
 	err     error // why the connection was lost
 }
 
-// close stops the station: seanlee0923/ocpp closes the TCP connection
-// without a close frame.
+// close stops the station: seanlee0923/ocpp sends the close frame 1000
+// "station stopped" and closes the TCP connection.
 func (c *stationConn) close() {
 	c.station.Stop()
 	select {
@@ -289,10 +289,11 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 		event("stopped", "")
 		return 1
 	}
-	// seanlee0923/ocpp's Stop closes the TCP connection without a close
-	// frame: no code or reason.
+	// Stopped or cancelled, seanlee0923/ocpp's station sends the close frame
+	// 1000 "station stopped" before it closes the TCP connection
+	// (stationConn.sendCloseFrame, since v0.6.1).
 	conn.close()
-	event("connection-closed", id, "code", nil, "reason", nil)
+	event("connection-closed", id, "code", 1000, "reason", "station stopped")
 	event("stopped", "")
 	return 0
 }

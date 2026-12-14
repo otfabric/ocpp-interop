@@ -204,9 +204,9 @@ func fixtureOf(f *flagSet, version string) (*fixture, error) {
 		return nil, err
 	}
 	// invalidAnswers ask for an invalid CALLRESULT: the library validates
-	// every answer and has no CALLRESULTERROR (callResultError false).
+	// every answer and never sends a CALLRESULTERROR (callResultError false).
 	if invalid, ok := fx.doc["invalidAnswers"].(map[string]any); ok && len(invalid) > 0 {
-		return nil, unsupportedf("the fixture has invalidAnswers: seanlee0923/ocpp validates every answer and has no CALLRESULTERROR")
+		return nil, unsupportedf("the fixture has invalidAnswers: seanlee0923/ocpp validates every answer and never sends a CALLRESULTERROR")
 	}
 	return fx, nil
 }
@@ -385,11 +385,13 @@ func versionCapabilities(version string) *object {
 		"client --station \"\" exits 5: station.Config requires an identity and appends it to the URL.",
 		"Message ids: the library picks them and gives them neither to a handler nor to the caller (messageIds " +
 			"false; messageId null in the events and result documents).",
-		"The station's Stop closes the TCP connection without a close frame: client run reports connection-closed " +
-			"with code and reason null.",
-		"No protocol-error events: the library has no hook for a frame it cannot read.",
-		"OCPP 2.1: the CSMS takes the SEND NotifyPeriodicEventStream (csms.HandleSend); neither role can send a SEND, " +
-			"and the library has no CALLRESULTERROR (feature send and callResultError false).",
+		"The station's Stop sends the close frame 1000 \"station stopped\": client run reports connection-closed " +
+			"with that code and reason.",
+		"No protocol-error events: the library shows raw frames (OnFrame) but does not say which inbound frame it " +
+			"could not read, and the adapter does not parse frames itself.",
+		"OCPP 2.1: the CSMS takes the SEND NotifyPeriodicEventStream (csms.HandleSend); neither role can send a SEND. " +
+			"The library takes a CALLRESULTERROR (OnCallResultError) but never sends one: it refuses an invalid " +
+			"CALLRESULT to the caller only (feature send and callResultError false).",
 	}
 	return newObject().
 		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles)).

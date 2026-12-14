@@ -140,7 +140,7 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 			return 1
 		}
 	}
-	router.Use(func(_ protocol.Version, _ string, next csms.Handler) csms.Handler {
+	router.Use(func(_ csms.Route, next csms.Handler) csms.Handler {
 		return func(ctx context.Context, s *csms.Session, payload json.RawMessage) (any, error) {
 			return next(context.WithValue(ctx, stationKey{}, s.Identity()), s, payload)
 		}
