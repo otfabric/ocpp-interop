@@ -673,7 +673,7 @@ pairing() {  # pairing <client adapter> <server adapter>
     record ${VDIR}.connect.unknown-station "${client}" "${server}" client connectivity "" \
         "$([[ -z "${problem}" ]] && echo PASS || echo FAIL)" "${ONE_SHOT_MS}" "${problem}"
 
-    events "${srv}" | grep -v '^{' | grep -q . && record ${VDIR}.events.json-lines "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
+    grep -q . < <(events "${srv}" | grep -v '^{') && record ${VDIR}.events.json-lines "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
     stop_container "${srv}"
 
     # ---- security profile 1: HTTP Basic authentication over ws:// ----
@@ -851,7 +851,7 @@ session() {
     else
         record "${id}" "${client}" "${server}" client "${feat}" "" FAIL "${ms}" "$(IFS='; '; echo "${problems[*]}")"
     fi
-    events "${srv}" | grep -v '^{' | grep -q . && record "${id}.events.json-lines" "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
+    grep -q . < <(events "${srv}" | grep -v '^{') && record "${id}.events.json-lines" "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
     stop_container "${sta}"; stop_container "${srv}"
 }
 
@@ -955,7 +955,7 @@ relayed_pairing() {
     one_shot "${VDIR}.lc.no-upstream" "${client}" "${server}" connectivity Heartbeat connect-failed "${rel}"
     record "${VDIR}.lc.no-upstream" "${client}" "${server}" client connectivity "" \
         "$([[ -z "${ONE_SHOT_PROBLEM}" ]] && echo PASS || echo FAIL)" "${ONE_SHOT_MS}" "${ONE_SHOT_PROBLEM}"
-    events "${rel}" | grep -v '^{' | grep -q . && record "${VDIR}.lc.events.json-lines" "${client}" "${server}" server other "" FAIL 0 \
+    grep -q . < <(events "${rel}" | grep -v '^{') && record "${VDIR}.lc.events.json-lines" "${client}" "${server}" server other "" FAIL 0 \
         "local-controller stdout has lines that are not JSON"
     stop_container "${rel}"; RELAY=""
 }

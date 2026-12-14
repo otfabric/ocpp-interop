@@ -176,7 +176,7 @@ reset_payload() { if [[ "${V}" == 1.6 ]]; then echo '{"type":"Soft"}'; else echo
 served() {  # served <container>
     local i
     for i in $(seq 1 150); do
-        events "$1" | grep -q '"event":"ready"' && { echo ready; return; }
+        grep -q '"event":"ready"' < <(events "$1") && { echo ready; return; }
         [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == "true" ]] || break
         sleep 0.2
     done
@@ -343,7 +343,7 @@ version_checks() {
         if wait_event "${srv}" '.event == "connection-rejected" and .station == "NOT-IN-THE-FIXTURE" and .reason == "unknown-station"' >/dev/null
         then ok "server event: connection-rejected unknown-station"; else fail "no connection-rejected event for an unknown station"; fi
     }
-    if events "${srv}" | grep -v '^{' | grep -q .; then fail "server stdout has lines that are not JSON"; else ok "server stdout is JSON Lines only"; fi
+    if grep -q . < <(events "${srv}" | grep -v '^{'); then fail "server stdout has lines that are not JSON"; else ok "server stdout is JSON Lines only"; fi
 
     # A second server in the same container: the port is taken.
     docker exec "${srv}" ocpp-interop server --version "${V}" --ready-file /tmp/second --control-socket /tmp/second.sock >/dev/null 2>&1
@@ -560,7 +560,7 @@ client_run_checks() {
     exited "${sta}"
     if [[ "${code}" == 0 ]] && events "${sta}" | tail -1 | jq -e '.event == "stopped"' >/dev/null 2>&1
     then ok "client run SIGTERM: stopped, exit 0"; else fail "client run SIGTERM: exit ${code}"; fi
-    if events "${sta}" | grep -v '^{' | grep -q .; then fail "client run stdout has lines that are not JSON"; else ok "client run stdout is JSON Lines only"; fi
+    if grep -q . < <(events "${sta}" | grep -v '^{'); then fail "client run stdout has lines that are not JSON"; else ok "client run stdout is JSON Lines only"; fi
     stop_container "${sta}"; stop_container "${srv}"
 
     # client run that cannot connect: exit 3.
@@ -739,7 +739,7 @@ compression_checks() {
         stop_container "${srv}"; return 0
     fi
     # The CSMS accepts permessage-deflate whenever it is offered.
-    if offer_deflate "${srv}" | grep -qi '^sec-websocket-extensions:.*permessage-deflate'
+    if grep -qi '^sec-websocket-extensions:.*permessage-deflate' < <(offer_deflate "${srv}")
     then ok "compression: the CSMS accepts permessage-deflate"; else fail "compression: the CSMS does not accept permessage-deflate: $(offer_deflate "${srv}" | head -12 | tr '\n' '|')"; fi
     stop_container "${srv}"
 
@@ -795,7 +795,7 @@ lc_checks() {
     else
         problems+="client run through the controller did not connect; "
     fi
-    events "${rel}" | grep -v '^{' | grep -q . && problems+="local-controller stdout has lines that are not JSON; "
+    grep -q . < <(events "${rel}" | grep -v '^{') && problems+="local-controller stdout has lines that are not JSON; "
     verdict "${VDIR}.local-controller" "local-controller: CALLs from both ends relayed, the close propagated" "${problems}"
     stop_container "${sta}"; stop_container "${rel}"; stop_container "${srv}"
 }
