@@ -198,3 +198,59 @@ The station password (`OTFabricTestPass0001`) is a public test value. It
 exists so that security profile 1 and 2 scenarios can run, and must never be
 used anywhere else. It has 20 characters: Java-OCA-OCPP's 1.6 server accepts
 Basic passwords of 16 to 20 bytes only.
+
+## Full fixtures
+
+`fixtures/v16/full`, `fixtures/v201/full` and `fixtures/v21/full` are the
+baselines with every optional field of the OCA schemas present: in every
+sample, and in every fixed answer. A baseline sample sends what an action
+needs, and leaves out most of what it may carry (before the full fixtures,
+the samples used 61 % of the request fields of 1.6, 47 % of 2.0.1 and 20 %
+of 2.1, the answers 62 %, 32 % and 33 % of the response fields). Field names,
+nested types, lists and number formats that only optional fields have were
+never exchanged.
+
+[scripts/gen-full-fixture.py](../scripts/gen-full-fixture.py) generates them
+from the baseline and the OCA schemas of the version, deterministically. A
+value the baseline gives is kept, so the stations, id tokens, EVSEs and
+derived answers are the baseline's. A field the baseline leaves out gets a
+value that the schema allows: a string as long as its `maxLength` (so that
+strings at their maximum length are exchanged, up to 2.1 payloads of about
+39 KB), a date-time, a URI, one value of an enumeration (chosen by the
+field's path, so that different fields exercise different values), an
+integer within its bounds, a decimal with a fraction (a multiple of
+`multipleOf` where the schema has one), `true`, a list of `minItems` items
+(at least one), a JSON object for a field without a type (2.x DataTransfer
+`data`). `customData`, vendor-specific, is left out, and so are the fields
+the schema adds to a derived answer: the derivation decides them. The
+values carry no meaning beyond their type: a full sample is not a charging
+scenario.
+
+Every sample and every fixed answer of the full fixtures uses every field
+of its schema: 169 of 169 request fields in 1.6 (the remaining 4 of 58
+response fields are those of derived answers), 640 and 237 in 2.0.1, 1948 and
+380 in 2.1. They validate against the OCA schemas, as above:
+
+```bash
+for v in v16 v201 v21; do
+  /tmp/oca/bin/python scripts/validate-payloads.py "$schemas/$v/schemas" fixtures/$v/full/fixture.json
+done
+```
+
+To regenerate one after a change of the baseline (the OCA schema directory
+of the version; go-ocpp's `schemas/ocpp16`, `ocpp201` and `ocpp21` are
+verbatim OCA copies, and so are `$schemas/<version>/schemas` above):
+
+```bash
+scripts/gen-full-fixture.py v201 "$schemas/v201/schemas"
+```
+
+[scripts/interop.sh](../scripts/interop.sh) (`full_fixture`) sends every
+sample of the full fixture from both ends on a session of its own, with the
+full fixture at both ends, and checks what it checks for the baseline: the
+receiver reports every field it was sent, and the sender gets every field
+of the answer. The test ids are those of the baseline with `full.` after
+the version (`v201.full.from-station.boot`). A CSMS that answers by itself
+(`fixtureAnswers: false`, citrineos) is held to the baseline's answers.
+The images bake the full fixtures in, as every other one
+(`print-fixture --version 2.0.1 full`).

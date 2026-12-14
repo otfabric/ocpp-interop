@@ -17,6 +17,10 @@ Two layers, both required:
      - a derived answer names a table that fits the action.
   3. For the baseline fixtures only: a sample of every action of the version,
      and an answer to every action that is not a SEND.
+  4. For the full fixtures only (scripts/gen-full-fixture.py): the stations,
+     tables, samples and answers of the baseline of the version, each sample
+     and fixed answer with every value of the baseline's (a full fixture
+     that a change of the baseline left behind fails here).
 
 The adapters apply the rules of 1 and 2 when they load a fixture. This script makes
 a broken fixture fail before any image is built.
@@ -199,6 +203,48 @@ def coverage_errors(fx):
     return errors
 
 
+def contains(small, big):
+    """Every value of small is in big: objects by key, lists item by item."""
+    if isinstance(small, dict):
+        return isinstance(big, dict) and all(k in big and contains(v, big[k]) for k, v in small.items())
+    if isinstance(small, list):
+        return isinstance(big, list) and len(small) == len(big) and all(contains(a, b) for a, b in zip(small, big))
+    return small == big
+
+
+def full_errors(fx, path):
+    """A full fixture is its baseline with the optional fields added."""
+    if fx.get("name") != "full":
+        return []
+    base_path = path.parent.parent / "baseline" / "fixture.json"
+    try:
+        base = json.loads(base_path.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        return [f"full: no baseline to compare with: {e}"]
+    errors = []
+    for key in ("ocppVersion", "stations", "idTokens", "configuration", "variables"):
+        if base.get(key) != fx.get(key):
+            errors.append(f"full: {key} differs from the baseline's")
+    if set(base.get("samples", {})) != set(fx.get("samples", {})):
+        errors.append("full: not the samples of the baseline")
+    for name, sample in base.get("samples", {}).items():
+        other = fx.get("samples", {}).get(name, {})
+        if other.get("action") != sample.get("action") or other.get("from") != sample.get("from") \
+                or not contains(sample.get("payload"), other.get("payload")):
+            errors.append(f"full: samples.{name} lost values of the baseline (regenerate: scripts/gen-full-fixture.py)")
+    for role in ("csms", "station"):
+        mine, theirs = base.get("answers", {}).get(role, {}), fx.get("answers", {}).get(role, {})
+        if set(mine) != set(theirs):
+            errors.append(f"full: answers.{role} are not for the actions of the baseline")
+        for action, answer in mine.items():
+            other = theirs.get(action, {})
+            if {k for k in answer if k != "payload"} != {k for k in other if k != "payload"} \
+                    or any(answer[k] != other.get(k) for k in answer if k != "payload") \
+                    or not contains(answer.get("payload"), other.get("payload")):
+                errors.append(f"full: answers.{role}.{action} lost values of the baseline (regenerate: scripts/gen-full-fixture.py)")
+    return errors
+
+
 def main(argv):
     require_schema = "--require-schema" in argv
     paths = [Path(a) for a in argv if not a.startswith("--")]
@@ -239,6 +285,7 @@ def main(argv):
         errors = [e if len(e) <= 200 else e[:197] + "..." for e in errors]
         errors += semantic_errors(fx, path)
         errors += coverage_errors(fx)
+        errors += full_errors(fx, path)
         rel = path.relative_to(ROOT)
         if errors:
             failed += 1

@@ -42,6 +42,7 @@ with the actions it declares
 | Compression (permessage-deflate): the CSMS accepts it, the station offers it only with `--compression`, CALLs from both ends | tested | tested (chargetime: known upstream defects) | tested |
 | SEND and CALLRESULTERROR (NotifyPeriodicEventStream as a SEND; an invalid CALLRESULT answered with a CALLRESULTERROR, from each end) | — | — | tested between cbsigma and ocppkit, in both roles and with themselves; the other references know the message types 2 to 4 only, or have no 2.1 |
 | Local Controller (Part 4 chapter 6, contract 0.8): every sample of both ends relayed, the station's identity at the CSMS, close propagation in both directions, no CSMS (refused); each station through the controller to one CSMS, each CSMS behind it from one station; profiles 2 and 3 on both legs (smoke) | — | tested (ocpp-kit's controller) | tested (ocpp-kit's controller) |
+| Every optional field (the full fixtures: every field of the OCA schema in every sample and fixed answer, strings at their maximum length), from both ends | tested | tested | tested |
 | Container contract: usage errors, exit codes, fixture validation, readiness, events, SIGTERM, health check, uid, licences | tested | tested | tested |
 
 ## Actions
@@ -74,6 +75,23 @@ Every CALL is checked at both ends: the result document of the sender
 against the fixture's answer, and the events of both (`call-sent`,
 `call-received`, `call-answered`, `call-result`), with matching message
 ids where both adapters expose them.
+
+## Fields
+
+The baseline samples send what an action needs; the full fixtures
+(docs/FIXTURES.md, "Full fixtures") send every field it may carry, and are
+exchanged between every pairing as the baseline is (test ids
+`<version>.full.…`). Fields of the OCA schemas, without `customData`,
+counted by path:
+
+| | 1.6 | 2.0.1 | 2.1 |
+|---|---|---|---|
+| Request fields | 169 | 640 | 1948 |
+| In a baseline sample | 104 (61 %) | 303 (47 %) | 401 (20 %) |
+| In a full sample | 169 (100 %) | 640 (100 %) | 1948 (100 %) |
+| Response fields | 58 | 237 | 380 |
+| In a baseline fixed answer | 36 (62 %) | 78 (32 %) | 126 (33 %) |
+| In a full fixed answer | 54 (93 %; the rest are in derived answers) | 237 (100 %) | 380 (100 %) |
 
 ## Not provided on purpose
 
