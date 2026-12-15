@@ -118,11 +118,147 @@ the lifetime of the process. Nothing else changes values.
 `fixtures/v16/baseline`, `fixtures/v201/baseline` and `fixtures/v21/baseline`
 describe the station `OT-FABRIC-TEST-001`, vendor `OTFabric`, model
 `TestStation`. It has two connectors in 1.6, and two EVSEs with one connector
-each in 2.x. The id
+each in 2.x. Two copies of it, with passwords of their own, have identities
+at the edges of what OCPP allows (CONTAINER_CONTRACT.md, "Identities, reconnection and
+message sizes"): `OT-FABRIC-TEST-48-000000000000000000000000000048`, of 48
+characters, and `OT-FABRIC-TEST*_=+|@.003`, whose password has 16
+characters, the minimum OCPP requires for security profile 2 (as the OCA
+*Security Operations Guide* v1.0, 5.3, reproduces it); the first station stays the
+default identity. The id
 tokens are one accepted, one blocked and one expired. In 2.x they are of type
 ISO14443 and, as OCPP 2.x defines that type, a 7 byte UID in hexadecimal
 (14 characters: `04A1B2C3D4E5F6`, `04B10C0ED00001`, `04E0B1D0000001`); before
-v0.4.0 the blocked and expired tokens were not hexadecimal. Samples cover
+v0.4.0 the blocked and expired tokens were not hexadecimal. A fourth,
+accepted token is as long as the schema allows (20 characters in 1.6, 36
+in 2.0.1, 255 in 2.1; in 2.x of type Central, with `additionalInfo` of the
+maximum lengths). Authorization and the local list have edge samples:
+`authorizeLongest` (that token), `sendLocalListDifferential` (an update of
+it with every `idTagInfo`/`idTokenInfo` field, the longest `parentIdTag`,
+`groupIdToken` and `personalMessage` content, and a removal: an entry
+without `idTagInfo`/`idTokenInfo`), `sendLocalListFullEmpty` (a full update
+with no entries: `[]` in 1.6, the list left out in 2.x, whose schema needs
+at least one item when it is present) and `sendLocalListHighestVersion`
+(version 2147483647, the largest 32-bit integer; the schemas set no bound).
+Transactions and meter values have edge samples too. In 1.6:
+`startTransactionEdges` (the longest token, `meterStart` 2147483647,
+`reservationId` 0), `stopTransactionMinimal` (no `idTag`, no `reason`,
+`meterStop` 0), `stopTransactionData` (`transactionData` with
+Transaction.Begin and Transaction.End values) and `meterValuesEdges`
+(connector 0, two meter values, a value of every shape: 0, negative, six
+decimals, 2147483647, and SignedData). In 2.x: `transactionStartedEdges`
+(offline, `seqNo` 0, a transaction id of 36 characters, the longest token,
+`reservationId` and `remoteStartId` 0), `transactionUpdatedEdges` (`seqNo`
+and `timeSpentCharging` 2147483647), `transactionEndedEdges` (offline,
+EVCommunicationLost, Transaction.End values) and `meterValuesEdges` (EVSE
+0). Their sampled values are 0, negative, 0.000001, 123456789.123456 and
+2147483647, with negative and positive `multiplier`s, a `unit` of 20
+characters and a `signedMeterValue` with every string at its maximum
+length (`signedMeterData` 2500 characters in 2.0.1, 32768 in 2.1). In 2.1
+`numberOfPhasesUsed` 0 and a `transactionLimit` at the bounds of `maxSoC`.
+Timestamps carry fractional seconds. Smart charging has edge samples
+too: `setChargingProfileTx` (a TxProfile for a transaction, profile id
+2147483647, `validFrom` and `validTo`, a `minChargingRate`, 48 periods in
+1.6 and 1024 in 2.x, the schema's maximum, with a limit of 0 and with one
+and three phases; in 2.x three schedules, the maximum),
+`setChargingProfileRecurring` (the station maximum, Weekly in 1.6 and
+Daily in 2.x, stack level 2147483647, in amperes, 0.1 A in 1.6, the
+schema's `multipleOf`), `setChargingProfileRelative` (a relative
+TxDefaultProfile without `startSchedule`), `clearChargingProfileAll` (no
+criteria), `clearChargingProfileCriteria` (EVSE or connector 0, purpose
+and stack level), `getCompositeScheduleEdges` (EVSE or connector 0, a week,
+no rate unit) and, in 2.x, `getChargingProfilesEdges` (request id 0, all
+four `chargingLimitSource`s, the maximum). In 2.1 the periods also reach
+the schema's bounds: `numberPhases` 0 and 3, `phaseToUse` 0 to 3,
+discharge limits of 0 and below, V2X curves of 20 points, `limitAtSoC` at
+0 and 100 and a `digestValue` of 88 characters. Firmware and diagnostics
+have edge samples: locations of the schema's maximum length (512, 2000 in
+2.1) and URIs with an IPv6 literal, a port, a percent-encoded path and a
+query (`updateFirmwareEdges` and `getDiagnosticsEdges` in 1.6,
+`updateFirmwareMinimal`, `getLogMinimal`); a signed firmware update with a
+`signingCertificate` of 5500 characters (the test certificate repeated as a
+PEM bundle, padded with newlines) and a `signature` of 800, the maxima
+(`signedUpdateFirmwareLongest` in 1.6, `updateFirmwareLongest`);
+`getLogLongest` (DiagnosticsLog, a window of one millisecond); retries and
+intervals of 0 and request ids of 0 and 2147483647; in 2.x
+`publishFirmwareLongest` (a checksum of 32 characters) and
+`publishFirmwareStatusLocations` (three locations); in 2.1
+`firmwareStatusInfo` and `logStatusInfo` with `statusInfo` at its maximum
+lengths. Reservations and availability have edge samples: `reserveNowEdges`
+(reservation id 2147483647, the longest token and parent or group token; in
+1.6 connector 0, in 2.x no EVSE: any), `cancelReservationEdges`,
+`reservationStatusUpdateEdges` (2.x, Removed), `changeAvailabilityStation`
+(the whole station: connector 0 in 1.6, no EVSE in 2.x),
+`changeAvailabilityConnector` (2.x, one connector of an EVSE) and a status
+notification at the edges (1.6 `statusNotificationFault`: connector 0,
+Faulted with OtherError, `info`, `vendorId` and `vendorErrorCode` at their
+maximum lengths; 2.x `statusNotificationEdges`: EVSE and connector
+2147483647, Unavailable). BootNotification has `bootLongest` (every field
+at its maximum length, counted in characters: the values hold characters
+outside ASCII, so a limit counted in bytes cuts them) and `bootMinimal`
+(only the required fields, of one character); in 2.x also
+`bootCustomData` and `heartbeatCustomData`: `customData` at every level
+it is allowed, with a `vendorId` of 255 characters and vendor properties
+of every JSON type, null included (the schemas allow any further property
+in `customData`). DataTransfer has edge samples from both ends (the
+CSMS's end with `FromCsms`): `dataTransferLongest` (`vendorId` 255 and
+`messageId` 50 characters, and `data` a string with every JSON escape, a
+NUL, a character outside the Basic Multilingual Plane and JSON text in
+it), `dataTransferMinimal` (only a `vendorId` of one character) and, in
+2.x, where `data` is untyped, `dataTransferObject` (nested, with every
+JSON type, -2147483647, 1.5e300 and empty containers),
+`dataTransferArray`, `dataTransferNumber` (0) and `dataTransferNull`
+(`data` null, which the full fixture keeps). TriggerMessage: connector or
+EVSE 0 (`triggerStatusConnector0`, `extendedTriggerStatusConnector0`,
+`triggerStatusEvse0`), ids 2147483647 (`triggerMeterValuesHighest`,
+`triggerStatusConnector`), an EVSE without a connector
+(`triggerMeterValuesEvse`) and in 2.1 `triggerCustom` (CustomTrigger with
+a `customTrigger` of 50 characters). Remote start and stop: in 1.6
+`remoteStartMinimal` (an `idTag` alone, no connector),
+`remoteStartWithProfile` (the longest `idTag` and a relative TxProfile for
+the transaction it starts, profile id 2147483647) and `remoteStopHighest`
+(transaction id 2147483647); in 2.x `requestStartMinimal` (no EVSE,
+`remoteStartId` 0, an empty `idToken` of type NoAuthorization: the schema
+sets no minimum length), `requestStartWithProfile` (EVSE 1, the 2.1
+schema's minimum, `remoteStartId` 2147483647, the longest token and group
+token, a relative TxProfile) and `requestStopLongest` (a transaction id of
+36 characters). Reset and configuration: in 1.6 `getConfigurationAll` (no
+key: every key), `getConfigurationEdges` (a key in other case, a read-only
+key and an unknown key of 50 characters, which goes in `unknownKey`) and
+`changeConfigurationLongest` (a key of 50 and a value of 500 characters);
+in 2.x `getVariablesEdges` and `setVariablesEdges`, one item for every
+status of the derivation above (names in other case, an explicit Actual,
+a Target or MinSet attribute, a read-only variable, an unknown variable and
+an unknown component with an instance and an EVSE, names and instances of
+50 characters, an `attributeValue` of 1000 characters, 2500 in 2.1, and an
+empty one) and `resetOnIdleEvse` (OnIdle for one EVSE). No accepted
+SetVariables among them: they change no value. Certificate management: `certificateSignedLongest`
+(a `certificateChain` of 10000 characters), `installCertificateLongest`
+(5500, 10000 in 2.1) and `signCertificateLongest` (a `csr` of 5500), each
+the test certificate or CSR, repeated as a PEM bundle where it is a chain
+and padded with newlines to the schema's maximum; `deleteCertificateLongest`
+(SHA512 hashes of 128 and a serial number of 40 characters) and
+`deleteCertificateShortSerial` (serial number `1`). In 2.x also
+`getInstalledCertificateIdsAll` (no type: all), `getCertificateStatusLongest`
+(an OCSP responder URL of 512, 2000 in 2.1, with an IPv6 literal and a
+port), and ISO 15118: `get15118EVCertificateLongest` (Update, the
+`iso15118SchemaVersion` of 50 and an `exiRequest` of 5600, 11000 in 2.1,
+characters; in 2.1 eight `prioritizedEMAIDs` of 255 and
+`maximumContractCertificateChains` 0), `authorizeIso15118` (an eMAID with
+the contract certificate and four `iso15118CertificateHashData`, the
+maximum) and `notifyEVChargingNeedsSoC` (DC, state of charge 0 and full
+and bulk SoC 100, the bounds). In 2.1 `getCertificateChainStatusLongest`
+(four requests of five URLs of 2000 characters, the maxima) and
+`signCertificateHashRoot` (`hashRootCertificate`, `requestId` 0). The
+bundles and padding are no certificates a strict parser takes as one.
+OCPP 2.1 bidirectional charging and DER control: `setDERControlEdges` (a
+default VoltVar control, `controlId` of 36 characters, curves of 10
+points, the maximum, with negative values, priority 0, every control
+object of the schema), `reportDERControlEdges` (24 curves, the maximum,
+`tbc`, request id 0), `notifyDERStartStopSuperseded` (a stop superseding
+24 controls), `notifyDERAlarmEdges` (an ended alarm with `extraInfo` of
+200 characters), `clearDERControlDefaults` (all defaults),
+`getDERControlAll` (no filter) and `notifyAllowedEnergyTransferAll` (every
+energy transfer mode, the bidirectional ones included). Samples cover
 provisioning, authorization, the transaction lifecycle, meter values,
 remote start and stop, configuration or the device model, reset, triggers
 and a TxDefault charging profile.
@@ -134,7 +270,13 @@ every action, sent by the role that sends it: 39 actions in 1.6 (with the
 Security Whitepaper messages), 64 in 2.0.1, 91 in 2.1 (one of them,
 NotifyPeriodicEventStream, a SEND). Two actions have two samples in 1.6:
 `securityEvent`/`securityEventMinimal` (SecurityEventNotification, with and
-without the optional `techInfo`). To check the `NotImplemented` CALLERROR
+without the optional `techInfo`). SecurityEventNotification has four more
+samples in every version: the events the OCA *Security Operations Guide*
+names for TLS and certificates (`securityEventTlsVersion` InvalidTLSVersion,
+`securityEventCipherSuite` InvalidTLSCipherSuite,
+`securityEventCsmsCertificate` InvalidCsmsCertificate), and
+`securityEventLongest`, a `type` of 50 and a `techInfo` of 255 characters,
+the schemas' maximum lengths. To check the `NotImplemented` CALLERROR
 from both ends, the self-tests use a copy of the baseline without one answer
 on each side ([scripts/interop.sh](../scripts/interop.sh), `not_implemented`).
 
@@ -194,10 +336,11 @@ The answers are fixed: GetTariffs reports the tariff that SetDefaultTariff
 installs, and GetPeriodicEventStream the stream that OpenPeriodicEventStream
 opens, whatever happened before.
 
-The station password (`OTFabricTestPass0001`) is a public test value. It
-exists so that security profile 1 and 2 scenarios can run, and must never be
-used anywhere else. It has 20 characters: Java-OCA-OCPP's 1.6 server accepts
-Basic passwords of 16 to 20 bytes only.
+The station passwords (`OTFabricTestPass0001`, `OTFabricTestPass0002`,
+`OTFabricPass0003`) are public test values. They exist so that security
+profile 1 and 2 scenarios can run, and must never be used anywhere else.
+They have 16 to 20 characters: Java-OCA-OCPP's 1.6 server accepts Basic
+passwords of 16 to 20 bytes only.
 
 ## Full fixtures
 

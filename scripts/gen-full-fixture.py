@@ -74,6 +74,8 @@ def make(schema, root, path, name, given=None, pad=True):
         for key, sub in schema.get("properties", {}).items():
             if key == "customData":
                 continue
+            if key in out and out[key] is None:
+                continue  # a null the baseline sets on purpose (an untyped field)
             out[key] = make(sub, root, path + "." + key, key, out.get(key), pad)
         return out
     if given is not None:
