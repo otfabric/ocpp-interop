@@ -651,8 +651,20 @@ private:
             return;
         }
         const std::string id = message.uniqueId.get();
-        const std::string action = message.message.at(ocpp::CALL_ACTION).template get<std::string>();
-        const json payload = message.message.at(ocpp::CALL_PAYLOAD);
+        // The queue has read the action as a message type, so it is a
+        // string; the payload it has not read. A CALL without one ([2, id,
+        // action]) makes libocpp's handler throw a json::exception, which
+        // ChargePoint's message_callback answers with FormationViolation and
+        // the message id (v16 ChargePointImpl and v2 ChargePoint), after its
+        // NotImplemented check. Nothing may escape this callback: it would
+        // end the process.
+        std::string action;
+        try {
+            action = message.message.at(ocpp::CALL_ACTION).template get<std::string>();
+        } catch (const json::exception& e) {
+            send_call_error(id, unreadable_request_code, e.what());
+            return;
+        }
         const Codec* c = codec(settings.version, action);
         if (c == nullptr || actions_from(settings.version, "csms").count(action) == 0) {
             // As ChargePoint::send_not_implemented_error.
@@ -661,7 +673,7 @@ private:
         }
         json request;
         try {
-            request = c->request(payload);
+            request = c->request(message.message.at(ocpp::CALL_PAYLOAD));
         } catch (const std::exception& e) {
             send_call_error(id, unreadable_request_code, e.what());
             return;
