@@ -491,6 +491,21 @@ class Csms {
           const { evseId } = await stations.autoCommissionEvseForOcpp16Connector(TENANT_ID, station.id);
           await stations.createOrUpdateOcpp16Connector(TENANT_ID, { tenantId: TENANT_ID, stationId: saved.id, connectorId, evseId });
         }
+      } else {
+        // OCPP 2.x: the fixture's EVSEs and connectors, as CitrineOS records
+        // an EVSE or Connector component a station reports
+        // (findOrCreateEvseAndComponent). CitrineOS learns them from the
+        // station's device model; without them it refuses to send a CALL
+        // for an EVSE it has not heard of yet (ReserveNow: "Reservation
+        // could not be stored"), as the CSMS samples of the full and enums
+        // fixtures are sent before any of the station's.
+        const deviceModel = container.resolve('variableAttributeRepository');
+        for (const evse of station.evses ?? []) {
+          await deviceModel.findOrCreateEvseAndComponent(TENANT_ID, { name: 'EVSE', evse: { id: evse.id } }, station.id);
+          for (const connectorId of evse.connectors ?? []) {
+            await deviceModel.findOrCreateEvseAndComponent(TENANT_ID, { name: 'Connector', evse: { id: evse.id, connectorId } }, station.id);
+          }
+        }
       }
       if (station.password) await this.seedPassword(container, station.id, station.password);
     }
@@ -616,10 +631,16 @@ class Csms {
         confirmations = null;
       }
       const confirmation = Array.isArray(confirmations) ? confirmations[0] : null;
-      if (!response.ok || !confirmation?.success) {
-        if (call.messageId === undefined) {
-          return result({ ok: false, errorCode: 'failed', errorMessage: `CitrineOS did not send the CALL: HTTP ${response.status} ${body.slice(0, 500)}` });
-        }
+      if ((!response.ok || !confirmation?.success) && call.messageId === undefined) {
+        // HTTP 200 with success false: the endpoint checked the request
+        // (against CitrineOS's data, or rules of its own) and did not send
+        // it, which the contract calls invalid-request. Anything else
+        // (HTTP 500) is failed.
+        const refused = response.ok && confirmation?.success === false;
+        return result({
+          ok: false, errorCode: refused ? 'invalid-request' : 'failed',
+          errorMessage: `CitrineOS did not send the CALL: HTTP ${response.status} ${body.slice(0, 500)}`,
+        });
       }
       const outcome = await call.done;
       if (outcome?.errorCode) {

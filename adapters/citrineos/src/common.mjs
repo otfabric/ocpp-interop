@@ -102,8 +102,27 @@ export function actionOf(text) {
 
 // ---- output: stdout carries JSON only ----
 
+// writeAll: all of `text` to the file descriptor. fs.writeSync writes what
+// the descriptor takes at once: on a pipe that Node.js has made non-blocking
+// (a container's stdout), at most the free space of the pipe (64 KiB), and
+// it throws EAGAIN while the pipe is full. A line is written whole, or the
+// reader gets a broken one (a CALL of 66 KiB).
+const WAIT = new Int32Array(new SharedArrayBuffer(4));
+function writeAll(fd, text) {
+  const data = Buffer.from(text, 'utf8');
+  let offset = 0;
+  while (offset < data.length) {
+    try {
+      offset += fs.writeSync(fd, data, offset);
+    } catch (error) {
+      if (error.code !== 'EAGAIN') throw error;
+      Atomics.wait(WAIT, 0, 0, 1);
+    }
+  }
+}
+
 export function writeLine(document) {
-  fs.writeSync(1, JSON.stringify(document) + '\n');
+  writeAll(1, JSON.stringify(document) + '\n');
 }
 
 export const now = () => new Date().toISOString();
@@ -138,5 +157,5 @@ export function exitCodeOf(errorCode) {
 }
 
 export function diagnostic(message) {
-  fs.writeSync(2, `${now()} ocpp-interop: ${message}\n`);
+  writeAll(2, `${now()} ocpp-interop: ${message}\n`);
 }
