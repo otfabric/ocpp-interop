@@ -1190,7 +1190,7 @@
           "chargingProfileKind": "Recurring",
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "chargingSchedule": [
             {
               "id": 7,

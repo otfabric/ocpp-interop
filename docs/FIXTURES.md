@@ -159,7 +159,8 @@ Timestamps carry fractional seconds. Smart charging has edge samples
 too: `setChargingProfileTx` (a TxProfile for a transaction, profile id
 2147483647, in 2.x `validFrom` and `validTo`, a `minChargingRate`, 48 periods in
 1.6 and 1024 in 2.x, the schema's maximum, with a limit of 0 and with one
-and three phases; in 2.x three schedules, the maximum),
+and three phases; in 2.x one schedule, as K01.FR.34 requires without a
+NotifyEVChargingNeeds for the transaction),
 `setChargingProfileRecurring` (the station maximum, Weekly in 1.6 and
 Daily in 2.x, stack level 2147483647, in amperes, 0.1 A in 1.6, the
 schema's `multipleOf`), `setChargingProfileRelative` (a relative
@@ -169,7 +170,7 @@ and stack level), `getCompositeScheduleEdges` (EVSE or connector 0, a week,
 no rate unit) and, in 2.x, `getChargingProfilesEdges` (request id 0, three
 profile ids) and `getChargingProfilesCriteriaEdges` (stack level 0 and all
 four `chargingLimitSource`s, the maximum). In 2.1 the periods also reach
-the schema's bounds: `numberPhases` 0 and 3, `phaseToUse` 0 to 3,
+the schema's bounds: `numberPhases` 0 and 3, `phaseToUse` 1 to 3,
 discharge limits of 0 and below, V2X curves of 20 points, `limitAtSoC` at
 0 and 100 and a `digestValue` of 88 characters. Firmware and diagnostics
 have edge samples: locations of the schema's maximum length (512, 2000 in
@@ -366,6 +367,11 @@ and [scripts/validate-fixtures.py](../scripts/validate-fixtures.py)
 | 2.x | integers within a range the description gives ("Values: -3..3" of `amountMultiplier`, "Values: 1..3" of `phaseToUse`) | the descriptions in the schemas |
 | 2.x | `transactionId` only on a TxProfile, and never in the profile of RequestStartTransaction | ChargingProfileType in Part 2; Part 2 F01.FR.11 |
 | 2.x | a ClearChargingProfile does not name the purpose ChargingStationExternalConstraints (or, in 2.1, LocalGeneration) | Part 2 K10.FR.06 |
+| 2.x | the profile of RequestStartTransaction is a TxProfile | Part 2 F01.FR.09 |
+| 2.x | a SetChargingProfile does not set the purpose ChargingStationExternalConstraints | Part 2 K01.FR.22 |
+| 2.x | a TxProfile of SetChargingProfile has an `evseId` > 0 and the `transactionId` | Part 2 K01.FR.16, K01.FR.03 |
+| 2.x | a ChargingStationMaxProfile is not Relative, and a Relative profile has no `startSchedule` | Part 2 K01.FR.38, K01.FR.41 |
+| 2.x | a SetChargingProfile has one ChargingSchedule (the fixtures send no NotifyEVChargingNeeds for its transaction) | Part 2 K01.FR.34 |
 | 2.1 | `startTimeOfDay` and `endTimeOfDay` are "hh:mm", `validFromDate` and `validToDate` a full date | Part 2 I07.FR.17; the descriptions in the 2.1 schemas ("Regex: ...") |
 | 2.x | fields the schemas describe as Base64 (`signature`, `publicKey`, `signedMeterData`, `exiRequest`, `exiResponse`, `ocspResult`, in 2.1 `digestValue`, `priceScheduleSignature`) are Base64 | the descriptions in the schemas |
 
@@ -386,6 +392,19 @@ peer may refuse one its station does not have (ReserveNow). A reported
 TxProfile with its `transactionId` has a baseline sample of its own
 (`reportChargingProfilesTx`); a generated profile of another purpose has
 no `transactionId`.
+
+A fifth: a generated charging profile valid until the generated date-time
+(2026-01-02T03:04:05Z) is valid until 2035-01-01T00:00:00Z instead. The
+specification does not forbid an expired profile, but a CSMS may refuse to
+send one (CitrineOS does), and a station would discard it.
+
+Where the enums generator would vary a purpose these rules forbid
+(ChargingStationExternalConstraints in SetChargingProfile, a TxProfile of
+EVSE 0 or without a transaction, any purpose but TxProfile in
+RequestStartTransaction), it sends TxDefaultProfile, or TxProfile in
+RequestStartTransaction. Those values are still covered where the
+specification allows them: in the station's reports and in
+GetChargingProfiles.
 
 ## Full fixtures
 

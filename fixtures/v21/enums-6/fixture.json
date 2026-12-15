@@ -3152,11 +3152,11 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "ChargingStationExternalConstraints",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Relative",
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "chargingSchedule": [
             {
@@ -3165,7 +3165,6 @@
                 "soc": 7,
                 "limit": 12.5
               },
-              "startSchedule": "2026-01-02T03:04:05Z",
               "duration": 7,
               "chargingRateUnit": "W",
               "minChargingRate": 12.5,
@@ -3346,13 +3345,12 @@
         "chargingProfile": {
           "id": 1,
           "stackLevel": 0,
-          "chargingProfilePurpose": "ChargingStationExternalConstraints",
+          "chargingProfilePurpose": "TxDefaultProfile",
           "chargingProfileKind": "Relative",
           "chargingSchedule": [
             {
               "id": 1,
               "chargingRateUnit": "W",
-              "startSchedule": "2026-01-01T00:00:00Z",
               "chargingSchedulePeriod": [
                 {
                   "startPeriod": 0,
@@ -3523,7 +3521,7 @@
           ],
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -5124,7 +5122,7 @@
             ],
             "recurrencyKind": "Daily",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z",
+            "validTo": "2035-01-01T00:00:00Z",
             "maxOfflineDuration": 7,
             "invalidAfterOfflineDuration": true,
             "dynUpdateInterval": 7,

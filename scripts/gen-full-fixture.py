@@ -44,6 +44,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NOW = "2026-01-02T03:04:05Z"
+# The end of the validity of a generated charging profile (see spec_fixups).
+VALID_TO = "2035-01-01T00:00:00Z"
 
 
 def find_schema(directory, name):
@@ -194,6 +196,32 @@ def spec_fixups(vdir, action, payload, base=None):
                 else:
                     prof.pop("transactionId", None)  # 1.6 §7.8: only for a TxProfile
         return payload
+    prof = payload.get("chargingProfile")
+    if action in ("SetChargingProfile", "RequestStartTransaction") and isinstance(prof, dict):
+        # The profile the CSMS sends (Part 2 K01 and F01).
+        if action == "RequestStartTransaction":
+            prof["chargingProfilePurpose"] = "TxProfile"  # F01.FR.09
+        elif prof.get("chargingProfilePurpose") == "ChargingStationExternalConstraints":
+            prof["chargingProfilePurpose"] = "TxDefaultProfile"  # K01.FR.22
+        elif prof.get("chargingProfilePurpose") == "TxProfile" and \
+                (payload.get("evseId", 0) == 0 or "transactionId" not in prof):
+            prof["chargingProfilePurpose"] = "TxDefaultProfile"  # K01.FR.16, K01.FR.03
+        if action == "SetChargingProfile" and isinstance(prof.get("chargingSchedule"), list):
+            # K01.FR.34: one schedule unless the station sent a
+            # NotifyEVChargingNeeds for the transaction (ISO 15118).
+            del prof["chargingSchedule"][1:]
+        if prof.get("chargingProfilePurpose") == "ChargingStationMaxProfile" and \
+                prof.get("chargingProfileKind") == "Relative":
+            prof["chargingProfileKind"] = "Absolute"  # K01.FR.38
+        if prof.get("chargingProfileKind") == "Relative":
+            for sched in prof.get("chargingSchedule") or []:
+                if isinstance(sched, dict):
+                    sched.pop("startSchedule", None)  # K01.FR.41
+    for d in dicts(payload):
+        # A profile valid until the generated date-time has expired: a peer
+        # may refuse to send or store it (CitrineOS). Valid until later.
+        if "chargingProfilePurpose" in d and "chargingSchedule" in d and d.get("validTo") == NOW:
+            d["validTo"] = VALID_TO
     for d in dicts(payload):
         # An idToken is "left empty" only of type NoAuthorization (IdTokenType,
         # Part 2); the schema allows "" for every type, a peer may refuse it.

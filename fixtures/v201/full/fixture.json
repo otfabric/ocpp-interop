@@ -1967,11 +1967,11 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "ChargingStationExternalConstraints",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Recurring",
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "chargingSchedule": [
             {
               "id": 7,
@@ -2068,7 +2068,6 @@
                   "phaseToUse": 3
                 }
               ],
-              "startSchedule": "2026-01-02T03:04:05Z",
               "minChargingRate": 12.5,
               "salesTariff": {
                 "id": 7,
@@ -2100,7 +2099,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z"
+          "validTo": "2035-01-01T00:00:00Z"
         }
       }
     },
@@ -2144,7 +2143,7 @@
           "chargingProfileKind": "Recurring",
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "chargingSchedule": [
             {
               "id": 7,
@@ -2482,7 +2481,7 @@
           ],
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z"
+          "validTo": "2035-01-01T00:00:00Z"
         }
       }
     },
@@ -6678,88 +6677,6 @@
                   }
                 ]
               }
-            },
-            {
-              "id": 2,
-              "chargingRateUnit": "W",
-              "chargingSchedulePeriod": [
-                {
-                  "startPeriod": 0,
-                  "limit": 7400.0,
-                  "numberPhases": 7,
-                  "phaseToUse": 3
-                }
-              ],
-              "startSchedule": "2026-01-01T00:00:00Z",
-              "duration": 7,
-              "minChargingRate": 12.5,
-              "salesTariff": {
-                "id": 7,
-                "salesTariffDescription": "salesTariffDescription-47",
-                "numEPriceLevels": 7,
-                "salesTariffEntry": [
-                  {
-                    "relativeTimeInterval": {
-                      "start": 7,
-                      "duration": 7
-                    },
-                    "ePriceLevel": 7,
-                    "consumptionCost": [
-                      {
-                        "startValue": 12.5,
-                        "cost": [
-                          {
-                            "costKind": "RelativePricePercentage",
-                            "amount": 7,
-                            "amountMultiplier": 3
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            },
-            {
-              "id": 3,
-              "chargingRateUnit": "A",
-              "chargingSchedulePeriod": [
-                {
-                  "startPeriod": 0,
-                  "limit": 16.0,
-                  "numberPhases": 7,
-                  "phaseToUse": 3
-                }
-              ],
-              "startSchedule": "2026-01-01T00:00:00Z",
-              "duration": 7,
-              "minChargingRate": 12.5,
-              "salesTariff": {
-                "id": 7,
-                "salesTariffDescription": "salesTariffDescription-47",
-                "numEPriceLevels": 7,
-                "salesTariffEntry": [
-                  {
-                    "relativeTimeInterval": {
-                      "start": 7,
-                      "duration": 7
-                    },
-                    "ePriceLevel": 7,
-                    "consumptionCost": [
-                      {
-                        "startValue": 12.5,
-                        "cost": [
-                          {
-                            "costKind": "RelativePricePercentage",
-                            "amount": 7,
-                            "amountMultiplier": 3
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
             }
           ],
           "recurrencyKind": "Weekly"
@@ -6833,7 +6750,7 @@
             }
           ],
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z"
+          "validTo": "2035-01-01T00:00:00Z"
         }
       }
     },
@@ -6859,7 +6776,6 @@
                   "phaseToUse": 3
                 }
               ],
-              "startSchedule": "2026-01-02T03:04:05Z",
               "duration": 7,
               "minChargingRate": 12.5,
               "salesTariff": {
@@ -6892,7 +6808,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z"
+          "validTo": "2035-01-01T00:00:00Z"
         }
       }
     },
@@ -7290,7 +7206,7 @@
             ],
             "recurrencyKind": "Weekly",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z"
+            "validTo": "2035-01-01T00:00:00Z"
           }
         ],
         "tbc": true
@@ -7355,7 +7271,7 @@
             ],
             "recurrencyKind": "Daily",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z"
+            "validTo": "2035-01-01T00:00:00Z"
           }
         ],
         "tbc": true

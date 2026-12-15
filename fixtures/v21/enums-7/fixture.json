@@ -3152,11 +3152,11 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "ChargingStationMaxProfile",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Dynamic",
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "chargingSchedule": [
             {
@@ -3523,7 +3523,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -4851,7 +4851,7 @@
             ],
             "recurrencyKind": "Weekly",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z",
+            "validTo": "2035-01-01T00:00:00Z",
             "maxOfflineDuration": 7,
             "invalidAfterOfflineDuration": true,
             "dynUpdateInterval": 7,

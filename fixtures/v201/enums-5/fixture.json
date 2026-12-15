@@ -1186,15 +1186,14 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "ChargingStationMaxProfile",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Relative",
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "chargingSchedule": [
             {
               "id": 7,
-              "startSchedule": "2026-01-02T03:04:05Z",
               "duration": 7,
               "chargingRateUnit": "A",
               "chargingSchedulePeriod": [

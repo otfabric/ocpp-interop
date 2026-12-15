@@ -36,7 +36,7 @@ with the actions it declares
 | Duplicate identities (robustness, not conformance: OCPP leaves the policy open): the server's declared policy (`replace`, `reject-new`, `allow-both`) with a second connection, also while the first is cut off without a close; the cleanup of a replaced connection does not take the new one down; a wrong password under the identity never evicts the authenticated station | tested where declared | tested where declared | tested where declared |
 | Authorization and local list edges (fixtures, both roles): the longest id token of each version (20, 36, 255 characters) in Authorize and in the local list; a differential update with every idTagInfo/idTokenInfo field at its maximum length and a removal (an entry without info); a full update with no entries; list version 2147483647. Answers by the idTokens table | tested | tested | tested |
 | Transaction and meter value edges (fixtures, both roles): 1.6 StartTransaction and StopTransaction at integer bounds, StopTransaction without its optional fields and with transactionData; 2.x TransactionEvent Started/Updated/Ended offline, at `seqNo` 0 and 2147483647, with the longest transaction id and token; MeterValues for connector or EVSE 0; sampled values of 0, negative, six decimals and 2147483647, multipliers below and above zero, signed meter values at their maximum lengths; timestamps with fractional seconds | tested | tested | tested |
-| Smart charging edges (fixtures, both roles): TxProfile, recurring station maximum and relative TxDefaultProfile; profile id and stack level 2147483647; 1024 periods and three schedules (2.x, the schemas' maxima), limits of 0 and of 0.1 A (1.6 `multipleOf`); ClearChargingProfile without and with criteria; GetCompositeSchedule for EVSE or connector 0; GetChargingProfiles with all limit sources; in 2.1 phases, discharge limits, V2X curves and limitAtSoC at their schema bounds | tested | tested | tested |
+| Smart charging edges (fixtures, both roles): TxProfile, recurring station maximum and relative TxDefaultProfile; profile id and stack level 2147483647; 1024 periods (2.x, the schemas' maximum; one schedule, Part 2 K01.FR.34), limits of 0 and of 0.1 A (1.6 `multipleOf`); ClearChargingProfile without and with criteria; GetCompositeSchedule for EVSE or connector 0; GetChargingProfiles with all limit sources; in 2.1 phases, discharge limits, V2X curves and limitAtSoC at their schema bounds | tested | tested | tested |
 | Firmware and diagnostics edges (fixtures, both roles): locations at the schema's maximum length and URIs with an IPv6 literal, port, percent-encoding and query; signed firmware updates with `signingCertificate` (5500) and `signature` (800) at their maxima; GetLog minimal and longest; retries and intervals of 0; request ids of 0 and 2147483647; PublishFirmware and its status with several locations (2.x); `statusInfo` at its maxima (2.1). Not covered: downloading, installing or uploading anything | tested | tested | tested |
 | Reservation and availability edges (fixtures, both roles): ReserveNow for any connector or EVSE with reservation id 2147483647 and the longest tokens; CancelReservation and ReservationStatusUpdate at that id; ChangeAvailability of the whole station and of one connector; StatusNotification for connector 0 with every 1.6 string at its maximum length, and for EVSE and connector 2147483647 in 2.x. Not covered: what a station does with a reservation or an availability change | tested | tested | tested |
 | Boot and heartbeat edges (fixtures, both roles): BootNotification with every field at its maximum length in characters, outside ASCII (byte-counted limits fail), and with only the required fields; in 2.x `customData` at every level with vendor properties of every JSON type, in BootNotification and Heartbeat. Not covered: heartbeat intervals, and what a CSMS does before a boot is accepted | tested | tested | tested |
@@ -120,8 +120,8 @@ counted by path with
 | with the full fixture | 167 (all but 2, below) | 639 (all but 1, below) | 1953 (all but 1, below) |
 | Request enumeration values | 254 | 532 | 977 |
 | in the baseline | 64 (25 %) | 137 (25 %) | 152 (15 %) |
-| with the full fixture | 92 (36 %) | 200 (37 %) | 275 (28 %) |
-| with the enums fixtures | 252 (all but 2, below) | 531 (all but 1, below) | 975 (all but 2, below) |
+| with the full fixture | 92 (36 %) | 199 (37 %) | 273 (27 %) |
+| with the enums fixtures | 252 (all but 2, below) | 526 (all but 6, below) | 968 (all but 9, below) |
 | Response fields | 65 | 281 | 583 |
 | decided by a derived answer (below) | 13 | 48 | 48 |
 | in the baseline | 35 (53 %) | 77 (27 %) | 125 (21 %) |
@@ -139,7 +139,14 @@ In 2.x the profile of RequestStartTransaction has no `transactionId`
 (F01.FR.11), so no sample sends that field, and a ClearChargingProfile
 does not name the purpose ChargingStationExternalConstraints (2.0.1 and
 2.1) or LocalGeneration (2.1) (K10.FR.06), so no sample sends those
-values.
+values. The profile of RequestStartTransaction is a TxProfile (F01.FR.09), so
+the enums fixtures send no other purpose there (three values in 2.0.1,
+five in 2.1), and a SetChargingProfile sets no
+ChargingStationExternalConstraints profile (K01.FR.22). A TxProfile needs
+an EVSE > 0 and a transaction (K01.FR.16, K01.FR.03): the enums variants
+of SetChargingProfile do not have both, and the TxProfile of
+SetChargingProfile is in the baseline and full fixtures
+(`setChargingProfileTx`).
 
 A derived answer (docs/FIXTURES.md, "Answers") is computed by the adapter
 from its request and the fixture's tables: `idTagInfo`/`idTokenInfo` of

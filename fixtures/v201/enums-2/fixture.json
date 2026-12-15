@@ -1435,15 +1435,14 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "TxDefaultProfile",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Relative",
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "chargingSchedule": [
             {
               "id": 7,
-              "startSchedule": "2026-01-02T03:04:05Z",
               "duration": 7,
               "chargingRateUnit": "W",
               "chargingSchedulePeriod": [
@@ -1663,7 +1662,6 @@
             {
               "id": 1,
               "chargingRateUnit": "W",
-              "startSchedule": "2026-01-01T00:00:00Z",
               "chargingSchedulePeriod": [
                 {
                   "startPeriod": 0,
@@ -1704,7 +1702,7 @@
           ],
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z"
+          "validTo": "2035-01-01T00:00:00Z"
         }
       }
     },
@@ -2057,7 +2055,7 @@
             ],
             "recurrencyKind": "Daily",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z"
+            "validTo": "2035-01-01T00:00:00Z"
           }
         ],
         "tbc": true

@@ -332,6 +332,28 @@ def spec_errors(fx):
                 "chargingProfilePurpose") in ("ChargingStationExternalConstraints", "LocalGeneration"):
             errors.append(f"{where}: the CSMS does not clear a ChargingStationExternalConstraints or LocalGeneration "
                           f"profile (OCPP 2.x Part 2 K10.FR.06)")
+        prof = payload.get("chargingProfile")
+        if action in ("SetChargingProfile", "RequestStartTransaction") and isinstance(prof, dict):
+            purpose, kind = prof.get("chargingProfilePurpose"), prof.get("chargingProfileKind")
+            if action == "RequestStartTransaction" and purpose != "TxProfile":
+                errors.append(f"{where}: the chargingProfile of RequestStartTransaction must be a TxProfile "
+                              f"(OCPP 2.x Part 2 F01.FR.09)")
+            if action == "SetChargingProfile" and purpose == "ChargingStationExternalConstraints":
+                errors.append(f"{where}: the CSMS does not set a ChargingStationExternalConstraints profile "
+                              f"(OCPP 2.x Part 2 K01.FR.22)")
+            if action == "SetChargingProfile" and purpose == "TxProfile":
+                if payload.get("evseId", 0) <= 0:
+                    errors.append(f"{where}: a TxProfile only with evseId > 0 (OCPP 2.x Part 2 K01.FR.16)")
+                if "transactionId" not in prof:
+                    errors.append(f"{where}: a TxProfile needs the transactionId (OCPP 2.x Part 2 K01.FR.03)")
+            if action == "SetChargingProfile" and len(prof.get("chargingSchedule") or []) > 1:
+                errors.append(f"{where}: one ChargingSchedule without a NotifyEVChargingNeeds for the transaction "
+                              f"(OCPP 2.x Part 2 K01.FR.34)")
+            if purpose == "ChargingStationMaxProfile" and kind == "Relative":
+                errors.append(f"{where}: a ChargingStationMaxProfile is not Relative (OCPP 2.x Part 2 K01.FR.38)")
+            if kind == "Relative" and any(isinstance(s, dict) and "startSchedule" in s
+                                          for s in prof.get("chargingSchedule") or []):
+                errors.append(f"{where}: no startSchedule in a Relative profile (OCPP 2.x Part 2 K01.FR.41)")
         for path, key, value in walk(payload):
             if isinstance(value, dict) and "chargingSchedule" in value and "transactionId" in value:
                 if value.get("chargingProfilePurpose") != "TxProfile":

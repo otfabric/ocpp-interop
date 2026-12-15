@@ -3411,11 +3411,11 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "PriorityCharging",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Recurring",
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "chargingSchedule": [
             {
@@ -3705,7 +3705,6 @@
                 "soc": 7,
                 "limit": 12.5
               },
-              "startSchedule": "2026-01-02T03:04:05Z",
               "minChargingRate": 12.5,
               "powerTolerance": 12.5,
               "signatureId": 7,
@@ -3836,7 +3835,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -3881,11 +3880,11 @@
         "chargingProfile": {
           "id": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "LocalGeneration",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Absolute",
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "chargingSchedule": [
             {
@@ -4489,7 +4488,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -9050,14 +9049,14 @@
               "duration": 86400,
               "minChargingRate": 0.1,
               "limitAtSoC": {
-                "soc": 7,
-                "limit": 12.5
+                "soc": 100,
+                "limit": 0.0
               },
+              "randomizedDelay": 0,
+              "signatureId": 0,
+              "digestValue": "ZGlnZXN00123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
               "powerTolerance": 12.5,
-              "signatureId": 7,
-              "digestValue": "ZGlnZXN0VmFsdWUtNjgyZGlnZXN0VmFsdWUtNjgyZGlnZXN0VmFsdWUtNjgyZGlnZXN0VmFsdWUtNjgyZGlnZXN0",
               "useLocalTime": true,
-              "randomizedDelay": 7,
               "salesTariff": {
                 "id": 7,
                 "salesTariffDescription": "salesTariffDescription-692xxxxxx",
@@ -9176,348 +9175,6 @@
                 "timeAnchor": "2026-01-02T03:04:05Z",
                 "priceScheduleId": 7,
                 "priceScheduleDescription": "priceScheduleDescription-312xxxx",
-                "numberOfPriceLevels": 7
-              }
-            },
-            {
-              "id": 2,
-              "chargingRateUnit": "W",
-              "chargingSchedulePeriod": [
-                {
-                  "startPeriod": 0,
-                  "limit": 7400.0,
-                  "limit_L2": 12.5,
-                  "limit_L3": 12.5,
-                  "numberPhases": 3,
-                  "phaseToUse": 3,
-                  "dischargeLimit": 0.0,
-                  "dischargeLimit_L2": 0.0,
-                  "dischargeLimit_L3": 0.0,
-                  "setpoint": 12.5,
-                  "setpoint_L2": 12.5,
-                  "setpoint_L3": 12.5,
-                  "setpointReactive": 12.5,
-                  "setpointReactive_L2": 12.5,
-                  "setpointReactive_L3": 12.5,
-                  "preconditioningRequest": true,
-                  "evseSleep": true,
-                  "v2xBaseline": 12.5,
-                  "operationMode": "CentralSetpoint",
-                  "v2xFreqWattCurve": [
-                    {
-                      "frequency": 12.5,
-                      "power": 12.5
-                    }
-                  ],
-                  "v2xSignalWattCurve": [
-                    {
-                      "signal": 7,
-                      "power": 12.5
-                    }
-                  ]
-                }
-              ],
-              "startSchedule": "2026-01-01T00:00:00Z",
-              "limitAtSoC": {
-                "soc": 100,
-                "limit": 0.0
-              },
-              "randomizedDelay": 0,
-              "signatureId": 0,
-              "digestValue": "ZGlnZXN00123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
-              "duration": 7,
-              "minChargingRate": 12.5,
-              "powerTolerance": 12.5,
-              "useLocalTime": true,
-              "salesTariff": {
-                "id": 7,
-                "salesTariffDescription": "salesTariffDescription-692",
-                "numEPriceLevels": 7,
-                "salesTariffEntry": [
-                  {
-                    "relativeTimeInterval": {
-                      "start": 7,
-                      "duration": 7
-                    },
-                    "ePriceLevel": 7,
-                    "consumptionCost": [
-                      {
-                        "startValue": 12.5,
-                        "cost": [
-                          {
-                            "costKind": "CarbonDioxideEmission",
-                            "amount": 7,
-                            "amountMultiplier": 3
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              "absolutePriceSchedule": {
-                "timeAnchor": "2026-01-02T03:04:05Z",
-                "priceScheduleID": 7,
-                "priceScheduleDescription": "priceScheduleDescription-984",
-                "currency": "cur",
-                "language": "language",
-                "priceAlgorithm": "priceAlgorithm-433",
-                "minimumCost": {
-                  "exponent": 7,
-                  "value": 7
-                },
-                "maximumCost": {
-                  "exponent": 7,
-                  "value": 7
-                },
-                "priceRuleStacks": [
-                  {
-                    "duration": 7,
-                    "priceRule": [
-                      {
-                        "parkingFeePeriod": 7,
-                        "carbonDioxideEmission": 7,
-                        "renewableGenerationPercentage": 7,
-                        "energyFee": {
-                          "exponent": 7,
-                          "value": 7
-                        },
-                        "parkingFee": {
-                          "exponent": 7,
-                          "value": 7
-                        },
-                        "powerRangeStart": {
-                          "exponent": 7,
-                          "value": 7
-                        }
-                      }
-                    ]
-                  }
-                ],
-                "taxRules": [
-                  {
-                    "taxRuleID": 7,
-                    "taxRuleName": "taxRuleName-634",
-                    "taxIncludedInPrice": true,
-                    "appliesToEnergyFee": true,
-                    "appliesToParkingFee": true,
-                    "appliesToOverstayFee": true,
-                    "appliesToMinimumMaximumCost": true,
-                    "taxRate": {
-                      "exponent": 7,
-                      "value": 7
-                    }
-                  }
-                ],
-                "overstayRuleList": {
-                  "overstayPowerThreshold": {
-                    "exponent": 7,
-                    "value": 7
-                  },
-                  "overstayRule": [
-                    {
-                      "overstayFee": {
-                        "exponent": 7,
-                        "value": 7
-                      },
-                      "overstayRuleDescription": "overstayRuleDescription-811",
-                      "startTime": 7,
-                      "overstayFeePeriod": 7
-                    }
-                  ],
-                  "overstayTimeThreshold": 7
-                },
-                "additionalSelectedServices": [
-                  {
-                    "serviceFee": {
-                      "exponent": 7,
-                      "value": 7
-                    },
-                    "serviceName": "serviceName-768"
-                  }
-                ]
-              },
-              "priceLevelSchedule": {
-                "priceLevelScheduleEntries": [
-                  {
-                    "duration": 7,
-                    "priceLevel": 7
-                  }
-                ],
-                "timeAnchor": "2026-01-02T03:04:05Z",
-                "priceScheduleId": 7,
-                "priceScheduleDescription": "priceScheduleDescription-312",
-                "numberOfPriceLevels": 7
-              }
-            },
-            {
-              "id": 3,
-              "chargingRateUnit": "A",
-              "chargingSchedulePeriod": [
-                {
-                  "startPeriod": 0,
-                  "limit": 16.0,
-                  "limit_L2": 12.5,
-                  "limit_L3": 12.5,
-                  "numberPhases": 3,
-                  "phaseToUse": 3,
-                  "dischargeLimit": 0.0,
-                  "dischargeLimit_L2": 0.0,
-                  "dischargeLimit_L3": 0.0,
-                  "setpoint": 12.5,
-                  "setpoint_L2": 12.5,
-                  "setpoint_L3": 12.5,
-                  "setpointReactive": 12.5,
-                  "setpointReactive_L2": 12.5,
-                  "setpointReactive_L3": 12.5,
-                  "preconditioningRequest": true,
-                  "evseSleep": true,
-                  "v2xBaseline": 12.5,
-                  "operationMode": "CentralSetpoint",
-                  "v2xFreqWattCurve": [
-                    {
-                      "frequency": 12.5,
-                      "power": 12.5
-                    }
-                  ],
-                  "v2xSignalWattCurve": [
-                    {
-                      "signal": 7,
-                      "power": 12.5
-                    }
-                  ]
-                }
-              ],
-              "startSchedule": "2026-01-01T00:00:00Z",
-              "limitAtSoC": {
-                "soc": 0,
-                "limit": 16.0
-              },
-              "duration": 7,
-              "minChargingRate": 12.5,
-              "powerTolerance": 12.5,
-              "signatureId": 7,
-              "digestValue": "ZGlnZXN0VmFsdWUtNjgy",
-              "useLocalTime": true,
-              "randomizedDelay": 7,
-              "salesTariff": {
-                "id": 7,
-                "salesTariffDescription": "salesTariffDescription-692",
-                "numEPriceLevels": 7,
-                "salesTariffEntry": [
-                  {
-                    "relativeTimeInterval": {
-                      "start": 7,
-                      "duration": 7
-                    },
-                    "ePriceLevel": 7,
-                    "consumptionCost": [
-                      {
-                        "startValue": 12.5,
-                        "cost": [
-                          {
-                            "costKind": "CarbonDioxideEmission",
-                            "amount": 7,
-                            "amountMultiplier": 3
-                          }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              },
-              "absolutePriceSchedule": {
-                "timeAnchor": "2026-01-02T03:04:05Z",
-                "priceScheduleID": 7,
-                "priceScheduleDescription": "priceScheduleDescription-984",
-                "currency": "cur",
-                "language": "language",
-                "priceAlgorithm": "priceAlgorithm-433",
-                "minimumCost": {
-                  "exponent": 7,
-                  "value": 7
-                },
-                "maximumCost": {
-                  "exponent": 7,
-                  "value": 7
-                },
-                "priceRuleStacks": [
-                  {
-                    "duration": 7,
-                    "priceRule": [
-                      {
-                        "parkingFeePeriod": 7,
-                        "carbonDioxideEmission": 7,
-                        "renewableGenerationPercentage": 7,
-                        "energyFee": {
-                          "exponent": 7,
-                          "value": 7
-                        },
-                        "parkingFee": {
-                          "exponent": 7,
-                          "value": 7
-                        },
-                        "powerRangeStart": {
-                          "exponent": 7,
-                          "value": 7
-                        }
-                      }
-                    ]
-                  }
-                ],
-                "taxRules": [
-                  {
-                    "taxRuleID": 7,
-                    "taxRuleName": "taxRuleName-634",
-                    "taxIncludedInPrice": true,
-                    "appliesToEnergyFee": true,
-                    "appliesToParkingFee": true,
-                    "appliesToOverstayFee": true,
-                    "appliesToMinimumMaximumCost": true,
-                    "taxRate": {
-                      "exponent": 7,
-                      "value": 7
-                    }
-                  }
-                ],
-                "overstayRuleList": {
-                  "overstayPowerThreshold": {
-                    "exponent": 7,
-                    "value": 7
-                  },
-                  "overstayRule": [
-                    {
-                      "overstayFee": {
-                        "exponent": 7,
-                        "value": 7
-                      },
-                      "overstayRuleDescription": "overstayRuleDescription-811",
-                      "startTime": 7,
-                      "overstayFeePeriod": 7
-                    }
-                  ],
-                  "overstayTimeThreshold": 7
-                },
-                "additionalSelectedServices": [
-                  {
-                    "serviceFee": {
-                      "exponent": 7,
-                      "value": 7
-                    },
-                    "serviceName": "serviceName-768"
-                  }
-                ]
-              },
-              "priceLevelSchedule": {
-                "priceLevelScheduleEntries": [
-                  {
-                    "duration": 7,
-                    "priceLevel": 7
-                  }
-                ],
-                "timeAnchor": "2026-01-02T03:04:05Z",
-                "priceScheduleId": 7,
-                "priceScheduleDescription": "priceScheduleDescription-312",
                 "numberOfPriceLevels": 7
               }
             }
@@ -9782,7 +9439,7 @@
             }
           ],
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -9844,7 +9501,6 @@
                 "soc": 7,
                 "limit": 12.5
               },
-              "startSchedule": "2026-01-02T03:04:05Z",
               "duration": 7,
               "minChargingRate": 12.5,
               "powerTolerance": 12.5,
@@ -9976,7 +9632,7 @@
           ],
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
+          "validTo": "2035-01-01T00:00:00Z",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -13462,7 +13118,7 @@
             ],
             "recurrencyKind": "Daily",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z",
+            "validTo": "2035-01-01T00:00:00Z",
             "maxOfflineDuration": 7,
             "invalidAfterOfflineDuration": true,
             "dynUpdateInterval": 7,
@@ -13662,7 +13318,7 @@
             ],
             "recurrencyKind": "Daily",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z",
+            "validTo": "2035-01-01T00:00:00Z",
             "maxOfflineDuration": 7,
             "invalidAfterOfflineDuration": true,
             "dynUpdateInterval": 7,
