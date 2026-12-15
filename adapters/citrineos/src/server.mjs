@@ -333,8 +333,15 @@ class Csms {
       // The adapter handles SIGTERM and SIGINT (stop()).
       registerShutdownHandlers() {}
 
-      async onInitialized() {
+      // CitrineOS listens from initNetworkConnection(), before
+      // onInitialized(): a station that dials at once (a re-dial after a
+      // restart) must find the hooks of the events in place.
+      async initNetworkConnection() {
         adapter.observe(this._container);
+        return super.initNetworkConnection();
+      }
+
+      async onInitialized() {
         if (fs.existsSync(SEEDED)) {
           console.error('ocpp-interop: the database holds the fixture\'s data from before a restart');
         } else {

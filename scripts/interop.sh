@@ -851,6 +851,9 @@ fixture_pass() {
         record "${VDIR}.${fxname}.pairing" "${client}" "${server}" client connectivity "" INFRA_ERROR 0 "server or client run did not become ready"
         stop_container "${sta}"; stop_container "${srv}"; return
     fi
+    # The station is connected once the server says so (as in the pairing):
+    # a CALL before that may find the server still registering it.
+    wait_event "${srv}" '.event == "connection-opened" and .station == $s' --arg s "${STATION}" >/dev/null || true
     FIXTURE="${host}"
     while IFS=$'\t' read -r name action payload; do
         if is_send "${action}"; then
