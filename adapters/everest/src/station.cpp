@@ -625,7 +625,17 @@ private:
     }
 
     void send_call_error(const std::string& id, const std::string& code, const std::string& description) {
-        queue->push_call_error(ocpp::CallError(ocpp::MessageId(id), code, description, json::object()));
+        // An exception text may quote the frame, invalid UTF-8 included,
+        // which nlohmann::json refuses to write (type_error 316): as
+        // ChargePoint::message_callback, answer with the text of that error
+        // instead of letting it escape.
+        std::string text = description;
+        try {
+            (void)json(text).dump();
+        } catch (const json::exception& e) {
+            text = std::string("JSON exception during reception of message: ") + e.what();
+        }
+        queue->push_call_error(ocpp::CallError(ocpp::MessageId(id), code, text, json::object()));
     }
 
     // Every frame from the CSMS: the events, then libocpp's queue (which
@@ -643,16 +653,29 @@ private:
         } catch (const std::exception& e) {
             // ChargePoint answers what its queue cannot read with this code
             // (GenericError in 1.6, RpcFrameworkError in 2.x) and message id
-            // "-1"; the adapter answers a CALL it can identify, with its id.
-            answer_unknown(text, settings.version == "1.6" ? "GenericError" : "RpcFrameworkError", e.what());
+            // "-1"; the adapter answers a CALL it can identify with its id,
+            // and anything else as ChargePoint does, with "-1".
+            answer_unknown(text, settings.version == "1.6" ? "GenericError" : "RpcFrameworkError", e.what(), true);
             return;
         }
         if (message.messageTypeId != ocpp::MessageTypeId::CALL) {
             return;
         }
         const std::string id = message.uniqueId.get();
-        const std::string action = message.message.at(ocpp::CALL_ACTION).template get<std::string>();
-        const json payload = message.message.at(ocpp::CALL_PAYLOAD);
+        // The queue has read the action as a message type, so it is a
+        // string; the payload it has not read. A CALL without one ([2, id,
+        // action]) makes libocpp's handler throw a json::exception, which
+        // ChargePoint's message_callback answers with FormationViolation and
+        // the message id (v16 ChargePointImpl and v2 ChargePoint), after its
+        // NotImplemented check. Nothing may escape this callback: it would
+        // end the process.
+        std::string action;
+        try {
+            action = message.message.at(ocpp::CALL_ACTION).template get<std::string>();
+        } catch (const json::exception& e) {
+            send_call_error(id, unreadable_request_code, e.what());
+            return;
+        }
         const Codec* c = codec(settings.version, action);
         if (c == nullptr || actions_from(settings.version, "csms").count(action) == 0) {
             // As ChargePoint::send_not_implemented_error.
@@ -661,7 +684,7 @@ private:
         }
         json request;
         try {
-            request = c->request(payload);
+            request = c->request(message.message.at(ocpp::CALL_PAYLOAD));
         } catch (const std::exception& e) {
             send_call_error(id, unreadable_request_code, e.what());
             return;
@@ -691,15 +714,25 @@ private:
         queue->push_call_result(frame);
     }
 
-    void answer_unknown(const std::string& text, const std::string& code, const std::string& description) {
+    // Answers a frame libocpp's queue could not read: a CALL the adapter can
+    // identify with its message id; anything else, with otherwise_minus1,
+    // with message id "-1", as ChargePoint::message_callback (v16
+    // ChargePointImpl and v2 ChargePoint) answers every frame its queue
+    // throws on, JSON or not.
+    void answer_unknown(const std::string& text, const std::string& code, const std::string& description,
+                        bool otherwise_minus1 = false) {
         try {
             const auto frame = json::parse(text);
             if (frame.is_array() && frame.size() == 4 && frame[0] == 2 && frame[1].is_string() &&
                 frame[1].get<std::string>().size() <= 36) {
                 send_call_error(frame[1].get<std::string>(), code, description);
+                return;
             }
         } catch (const std::exception&) {
-            // Not JSON: the tracker reported it.
+            // Not JSON (the tracker reported it): answered below.
+        }
+        if (otherwise_minus1) {
+            send_call_error("-1", code, description);
         }
     }
 };

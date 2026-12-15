@@ -87,7 +87,8 @@ What the adapter decides is what `ChargePoint` would decide:
 | An action of the version that libocpp has a struct for, and the fixture answers | the fixture's answer, read into libocpp's response struct and written by it (`call-answered` shows it as sent) |
 | The fixture has a `callError` answer | that CALLERROR. libocpp's `CallError` takes any code; the adapter refuses a fixture with a code that is not an OCPP-J error code of the version (exit 5), as every adapter does |
 | No fixture answer, or an action the station does not receive in that version | `NotImplemented`, as `ChargePoint::send_not_implemented_error` |
-| A payload libocpp cannot read into the request struct | `FormationViolation`, the code `ChargePoint` uses in 1.6 and 2.x |
+| A payload libocpp cannot read into the request struct, or no payload at all (`[2, id, action]`) | `FormationViolation` with the message id, the code `ChargePoint` uses in 1.6 and 2.x for a `json::exception` while handling a CALL |
+| A frame libocpp's queue cannot read (not JSON, not an array, too few elements, a message id that is not a string of up to 36 characters) | `GenericError` in 1.6, `RpcFrameworkError` in 2.x, as `ChargePoint`: with message id `-1`, except a CALL whose message id the adapter can read, which gets its id |
 | An action libocpp does not know (its queue throws `StringToEnumException`) | `NotImplemented` (adapter's choice: `ChargePoint` answers such frames GenericError or RpcFrameworkError with message id `-1`) |
 
 Every CALL libocpp's queue hands over reaches the adapter, so every received
