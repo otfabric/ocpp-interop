@@ -41,6 +41,11 @@ const TENANT_ID = 1;
 // The length of the column CitrineOS stores an identity in (ChargingStation.ocppConnectionName).
 const CITRINEOS_IDENTITY_LENGTH = 36;
 const PG_DATA = '/var/lib/ocpp-interop/postgres';
+// Written once the fixture's data is in the database. The database outlives
+// the process when the container restarts (docker restart): CitrineOS keeps
+// its data, as a CSMS does, and the adapter does not write it again (a
+// second Authorization for an id token fails CitrineOS's startup).
+const SEEDED = '/var/lib/ocpp-interop/seeded';
 const PG_PORT = 5432;
 const AMQP_PORT = 5672;
 // CitrineOS's REST message API, on 127.0.0.1 inside the container. CitrineOS's
@@ -297,7 +302,9 @@ class Csms {
       fileAccess: { type: 'local', local: { defaultFilePath: this.filesDir } },
       cache: { type: 'memory' },
       // Swagger as CitrineOS defaults it: its message routes register their
-      // schemas through it. The logo path is read relative to the working directory.
+      // schemas through it (without it, v2.1.0 does not start: every route
+      // adds the MessageQuerystring schema with the same $id). The logo path
+      // is read relative to the working directory.
       swagger: { logoPath: '/opt/citrineos/dist/assets/logo.png' },
       logLevel: level === 'DEBUG' || level === 'TRACE' ? 2 : 3,
       ocpp,
@@ -328,7 +335,12 @@ class Csms {
 
       async onInitialized() {
         adapter.observe(this._container);
-        await adapter.seed(this._container);
+        if (fs.existsSync(SEEDED)) {
+          console.error('ocpp-interop: the database holds the fixture\'s data from before a restart');
+        } else {
+          await adapter.seed(this._container);
+          fs.writeFileSync(SEEDED, '');
+        }
       }
     }
     this.citrineos = new AdapterServer('all', config);
@@ -491,6 +503,21 @@ class Csms {
           const { evseId } = await stations.autoCommissionEvseForOcpp16Connector(TENANT_ID, station.id);
           await stations.createOrUpdateOcpp16Connector(TENANT_ID, { tenantId: TENANT_ID, stationId: saved.id, connectorId, evseId });
         }
+      } else {
+        // OCPP 2.x: the fixture's EVSEs and connectors, as CitrineOS records
+        // an EVSE or Connector component a station reports
+        // (findOrCreateEvseAndComponent). CitrineOS learns them from the
+        // station's device model; without them it refuses to send a CALL
+        // for an EVSE it has not heard of yet (ReserveNow: "Reservation
+        // could not be stored"), as the CSMS samples of the full and enums
+        // fixtures are sent before any of the station's.
+        const deviceModel = container.resolve('variableAttributeRepository');
+        for (const evse of station.evses ?? []) {
+          await deviceModel.findOrCreateEvseAndComponent(TENANT_ID, { name: 'EVSE', evse: { id: evse.id } }, station.id);
+          for (const connectorId of evse.connectors ?? []) {
+            await deviceModel.findOrCreateEvseAndComponent(TENANT_ID, { name: 'Connector', evse: { id: evse.id, connectorId } }, station.id);
+          }
+        }
       }
       if (station.password) await this.seedPassword(container, station.id, station.password);
     }
@@ -616,10 +643,16 @@ class Csms {
         confirmations = null;
       }
       const confirmation = Array.isArray(confirmations) ? confirmations[0] : null;
-      if (!response.ok || !confirmation?.success) {
-        if (call.messageId === undefined) {
-          return result({ ok: false, errorCode: 'failed', errorMessage: `CitrineOS did not send the CALL: HTTP ${response.status} ${body.slice(0, 500)}` });
-        }
+      if ((!response.ok || !confirmation?.success) && call.messageId === undefined) {
+        // HTTP 200 with success false: the endpoint checked the request
+        // (against CitrineOS's data, or rules of its own) and did not send
+        // it, which the contract calls invalid-request. Anything else
+        // (HTTP 500) is failed.
+        const refused = response.ok && confirmation?.success === false;
+        return result({
+          ok: false, errorCode: refused ? 'invalid-request' : 'failed',
+          errorMessage: `CitrineOS did not send the CALL: HTTP ${response.status} ${body.slice(0, 500)}`,
+        });
       }
       const outcome = await call.done;
       if (outcome?.errorCode) {
