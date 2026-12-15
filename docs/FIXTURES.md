@@ -170,7 +170,7 @@ and stack level), `getCompositeScheduleEdges` (EVSE or connector 0, a week,
 no rate unit) and, in 2.x, `getChargingProfilesEdges` (request id 0, three
 profile ids) and `getChargingProfilesCriteriaEdges` (stack level 0 and all
 four `chargingLimitSource`s, the maximum). In 2.1 the periods also reach
-the schema's bounds: `numberPhases` 0 and 3, `phaseToUse` 1 to 3,
+the schema's bounds: `numberPhases` 0 and 3,
 discharge limits of 0 and below, V2X curves of 20 points, `limitAtSoC` at
 0 and 100 and a `digestValue` of 88 characters. Firmware and diagnostics
 have edge samples: locations of the schema's maximum length (512, 2000 in
@@ -369,6 +369,7 @@ and [scripts/validate-fixtures.py](../scripts/validate-fixtures.py)
 | 2.x | a ClearChargingProfile does not name the purpose ChargingStationExternalConstraints (or, in 2.1, LocalGeneration) | Part 2 K10.FR.06 |
 | 2.x | the profile of RequestStartTransaction is a TxProfile | Part 2 F01.FR.09 |
 | 2.x | a schedule period with `phaseToUse` has `numberPhases` 1 | ChargingSchedulePeriodType.phaseToUse, "Used if numberPhases=1" |
+| 2.x | no `phaseToUse` in a SetChargingProfile: no station of the harness reports `ACPhaseSwitchingSupported` | Part 2 K01.FR.20 |
 | 2.x | a SetChargingProfile does not set the purpose ChargingStationExternalConstraints | Part 2 K01.FR.22 |
 | 2.x | a TxProfile of SetChargingProfile has an `evseId` > 0 and the `transactionId` | Part 2 K01.FR.16, K01.FR.03 |
 | 2.x | a ChargingStationMaxProfile is not Relative, and a Relative profile has no `startSchedule` | Part 2 K01.FR.38, K01.FR.41 |

@@ -263,6 +263,11 @@ def spec_fixups(vdir, action, payload, base=None):
                 d["numberPhases"] = 1
             else:
                 d.pop("phaseToUse")
+    if action == "SetChargingProfile":
+        # K01.FR.20: the CSMS SHALL NOT set phaseToUse unless the EVSE has
+        # ACPhaseSwitchingSupported defined and true; no station reports it.
+        for d in dicts(payload):
+            d.pop("phaseToUse", None)
     if vdir == "v201":  # "Accepts at most one digit fraction"
         for d in dicts(payload):
             for key in ("limit", "minChargingRate"):

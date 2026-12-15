@@ -1666,8 +1666,7 @@
                 {
                   "startPeriod": 0,
                   "limit": 11000.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 }
               ],
               "duration": 7,

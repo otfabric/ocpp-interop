@@ -2445,8 +2445,7 @@
                 {
                   "startPeriod": 0,
                   "limit": 11000.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 }
               ],
               "duration": 7,
@@ -2538,20 +2537,17 @@
                 {
                   "startPeriod": 0,
                   "limit": 11000.5,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 60,
                   "limit": 0.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 120,
                   "limit": 10980.5,
-                  "numberPhases": 1,
-                  "phaseToUse": 1
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 180,
@@ -2561,26 +2557,22 @@
                 {
                   "startPeriod": 240,
                   "limit": 10960.5,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 300,
                   "limit": 10950.5,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 360,
                   "limit": 10940.5,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 420,
                   "limit": 10930.5,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 480,
@@ -6703,20 +6695,17 @@
                 {
                   "startPeriod": 0,
                   "limit": 32.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 28800,
                   "limit": 0.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 },
                 {
                   "startPeriod": 64800,
                   "limit": 6.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 }
               ],
               "minChargingRate": 12.5,
@@ -6771,8 +6760,7 @@
                 {
                   "startPeriod": 0,
                   "limit": 16.0,
-                  "numberPhases": 1,
-                  "phaseToUse": 3
+                  "numberPhases": 1
                 }
               ],
               "duration": 7,

@@ -364,6 +364,9 @@ def spec_errors(fx):
                 if "phaseToUse" in d and d.get("numberPhases", 1) != 1:
                     errors.append(f"{where}: phaseToUse with numberPhases {d['numberPhases']} "
                                   f"(\"Used if numberPhases=1\", ChargingSchedulePeriodType)")
+                if "phaseToUse" in d and action == "SetChargingProfile":
+                    errors.append(f"{where}: phaseToUse in a SetChargingProfile, while no station reports "
+                                  f"ACPhaseSwitchingSupported (OCPP 2.x Part 2 K01.FR.20)")
         for path, key, value in walk(payload):
             if isinstance(value, dict) and "chargingSchedule" in value and "transactionId" in value:
                 if value.get("chargingProfilePurpose") != "TxProfile":
