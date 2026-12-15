@@ -60,7 +60,16 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 - **Fixtures:** `full` (every optional field of the OCA schemas) and `enums-*` (every value of every enumeration) for 1.6, 2.0.1 and 2.1; edge samples in the baseline for identities, message sizes, security events, authorization and local lists, transactions and meter values, smart charging, firmware and diagnostics, reservations and availability, boot and heartbeat, DataTransfer and TriggerMessage, remote start and stop, reset and configuration, certificate management and ISO 15118, 2.1 bidirectional and DER control; the special-character station's password is 16 characters, the profile 2 minimum (docs/FIXTURES.md).
 - **Smoke and interop checks** (COVERAGE.md lists what is judged and what only recorded): CALL ordering and timeouts; offline and retry; error handling and malformed frames; HTTP Basic authentication; the WebSocket opening handshake and subprotocol selection; framing and the close handshake; TLS versions, cipher suites per role and certificate type, certificate rotation and CA rollover, recorded security events; compression and ping/pong edges; message sizes up to 128 KiB; duplicate identities per declared policy (robustness); local controller sizes, crossing CALLs, identities and routing.
 - **Known upstream defects** with source evidence in tests/known-bugs.tsv, each scoped to its version and role. Every defect is reported upstream (an issue, and a pull request where a fix is feasible) and tracked here in its own issue, indexed in #45; each known-bugs line names its upstream issue and tracking issue.
+- **Rules of the specification text** the OCA schemas do not express (connector and EVSE ids > 0, the exclusive choices of ClearChargingProfile and GetChargingProfiles, 1.6 TxProfile rules, 2.0.1 one-digit fractions, Base64 fields) are kept by every sample and checked by `make validate` (docs/FIXTURES.md).
 - **Malformed-frame checks:** every case reports a result; a peer that closes where a response is required fails that case, and the next case runs on a new connection (the station's with `client run --reconnect`); error codes are checked as the version spells them; in 2.x an unknown message type must be ignored (errata 1161/1163 to Part 4).
+
+### Fixed
+
+- Sample payloads read from the fixture with jq `@tsv` had their backslashes doubled, so escaped strings reached the peer altered; samples are now read with `join("\t")`.
+- Date-times are compared without trailing zeros of the fraction of a second (`.500Z` and `.5Z` are the same instant).
+- A server that does not answer from the fixture (`fixtureAnswers false`) is given the baseline fixture in the full and enums passes, whose answers it is held to.
+- No full sample exceeds the 128 KiB of a `docker exec` argument (the 2.1 `setChargingProfileTx` was 532 KB).
+- `citrineos`: a station identity longer than CitrineOS's 36 characters is left out of the seed with a message, instead of failing it (tracked in #83).
 
 ---
 
