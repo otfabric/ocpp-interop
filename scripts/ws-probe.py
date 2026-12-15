@@ -515,9 +515,13 @@ def csms(args):
         print(json.dumps({"event": "connected"}), flush=True)
         try:
             if scripted_errors(conn, args.version, time.monotonic() + 300):
-                malformed_battery(conn, args.version, "csms")
-            else:
-                out("errors", False, "the harness never sent done")
+                def reopen():
+                    c = connect()
+                    call(c, "BootNotification", boot, time.monotonic() + TIMEOUT)
+                    return c
+                malformed_battery(conn, args.version, "csms", reopen)
+                return 0
+            out("errors", False, "the harness never sent done")
         except (Closed, OSError) as e:
             out("errors", False, f"the connection closed: {e}")
         conn.close()
@@ -629,6 +633,31 @@ def response_problem(offer, accepted):
 
 # ---- the probe as a CSMS, the adapter's station under test ----
 
+def accept_station(srv, subprotocol, wait):
+    """The next connection of the station, upgraded with subprotocol."""
+    srv.settimeout(wait)
+    sock, _ = srv.accept()
+    sock.settimeout(TIMEOUT)
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        data = sock.recv(4096)
+        if not data:
+            sock.close()
+            raise Closed("closed during the handshake")
+        buf += data
+    head, _, rest = buf.partition(b"\r\n\r\n")
+    key = ""
+    for h in head.decode(errors="replace").split("\r\n")[1:]:
+        k, _, v = h.partition(":")
+        if k.strip().lower() == "sec-websocket-key":
+            key = v.strip()
+    accept = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
+    sock.sendall(("\r\n".join(["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade",
+                                f"Sec-WebSocket-Accept: {accept}", f"Sec-WebSocket-Protocol: {subprotocol}"])
+                  + "\r\n\r\n").encode())
+    return Conn(sock, client=False, rest=rest)
+
+
 def station(args):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -711,9 +740,13 @@ def station(args):
         print(json.dumps({"event": "connected"}), flush=True)
         try:
             if scripted_errors(conn, args.version, time.monotonic() + 300):
-                malformed_battery(conn, args.version, "station")
-            else:
-                out("errors", False, "the harness never sent done")
+                reopen = None
+                if args.reconnect_wait:
+                    def reopen():
+                        return accept_station(srv, args.subprotocol, args.reconnect_wait)
+                malformed_battery(conn, args.version, "station", reopen)
+                return 0
+            out("errors", False, "the harness never sent done")
         except (Closed, OSError) as e:
             out("errors", False, f"the connection closed: {e}")
         conn.close()
@@ -1141,13 +1174,6 @@ ERROR_DESCRIPTION = "ocpp-interop: an error on purpose, with \u00fcn\u00efc\u00f
 ERROR_DETAILS = {"otfabric": {"nested": [1, "two", None, True, 2.5]}}
 
 
-# 1.6 spells two codes differently from 2.x; a stack that uses the other
-# version's spelling is recorded, not failed (the 1.6 errata are not judged).
-SPELLINGS = {"FormationViolation": "FormatViolation", "FormatViolation": "FormationViolation",
-             "OccurenceConstraintViolation": "OccurrenceConstraintViolation",
-             "OccurrenceConstraintViolation": "OccurenceConstraintViolation"}
-
-
 def codes_of(version):
     return CODES["1.6" if version == "1.6" else "2.x"]
 
@@ -1222,16 +1248,29 @@ def malformed_frames(version, target):
     ], nid
 
 
-def malformed_battery(conn, version, target):
+def malformed_battery(conn, version, target, reopen=None):
+    """Send each malformed frame and judge the answer. A case that closes the
+    connection is judged on that (a failure where an answer is required)
+    and the next case runs on a new connection from reopen(); without one,
+    or when it fails, every case left is reported as not run (a failure
+    where it is judged). Every case reports a result."""
     live, frames, nid = malformed_frames(version, target)
-    codes, two, closed_by = codes_of(version), version != "1.6", None
+    codes, two = codes_of(version), version != "1.6"
+    closed_after, errors_seen, reported = [], 0, set()
 
-    def answer_to(mid, wait):
+    def judged(expect):
+        return expect in ("notimplemented", "callerror") or (two and expect in ("minus1-2x", "ignored-2x"))
+
+    def report(name, ok, detail):
+        reported.add(name)
+        out(name, ok, detail)
+
+    def answer_to(c, mid, wait):
         """The response to mid (or to "-1"), None for none, raises Closed."""
         end = time.monotonic() + wait
         while True:
             try:
-                kind, data = conn.recv(end)
+                kind, data = c.recv(end)
             except TimeoutError:
                 return None
             if kind != "text":
@@ -1240,8 +1279,12 @@ def malformed_battery(conn, version, target):
                 msg = json.loads(data)
             except ValueError:
                 continue
-            if isinstance(msg, list) and msg and msg[0] == 2:
-                refuse_call(conn, data)
+            if isinstance(msg, list) and len(msg) >= 2 and msg[0] == 2:
+                ans = mini_answer(version, msg[2]) if target == "station" and len(msg) > 2 else None
+                if ans is not None:
+                    c.send_text(json.dumps([3, msg[1], ans]))
+                else:
+                    refuse_call(c, data)
                 continue
             if isinstance(msg, list) and len(msg) >= 2 and msg[0] in (3, 4) and msg[1] in (mid, "x" * 37, "-1", -1, 42):
                 return msg
@@ -1256,19 +1299,47 @@ def malformed_battery(conn, version, target):
     def well_formed(msg):
         return (len(msg) == 5 and isinstance(msg[2], str) and isinstance(msg[3], str) and isinstance(msg[4], dict))
 
-    bad_codes, bad_shape, spelled = [], [], []
+    def drop(c):
+        try:
+            c.close()
+        except (Closed, OSError):
+            pass
+
+    lost = ""  # why there is no connection, when conn is None
+
+    def usable():
+        nonlocal conn, lost, reopen
+        if conn is not None:
+            return True
+        if reopen is None:
+            lost = lost or "the connection was lost and the probe has no way to open another"
+            return False
+        try:
+            conn = reopen()
+            return True
+        except (TimeoutError, socket.timeout, Closed, OSError) as e:
+            lost = f"no new connection after {closed_after[-1] if closed_after else 'the close'}: {type(e).__name__} {e}"
+            reopen = None  # a failed reopen is not tried again
+            return False
+
+    bad_codes, bad_shape = [], []
     for name, how, frame, expect in frames:
-        mid = nid()
-        body = frame(mid)
-        if expect == "fail-connection":
+        if expect == "fail-connection" and usable():
             # Still usable after the malformed frames? (robustness, recorded)
+            mid = nid()
             try:
                 conn.send_text(json.dumps([2, mid + "-live", live[0], live[1]]))
-                msg = answer_to(mid + "-live", 5)
+                msg = answer_to(conn, mid + "-live", 5)
                 out("still-usable", None, f"a valid {live[0]} after the malformed frames: {shape(msg)}")
             except (Closed, OSError) as e:
                 out("still-usable", None, f"closed: {e}")
-                break
+                drop(conn)
+                conn = None
+        if not usable():
+            report(name, False if judged(expect) or expect == "fail-connection" else None, f"not run: {lost}")
+            continue
+        mid = nid()
+        body = frame(mid)
         try:
             if how == "text":
                 conn.send_text(json.dumps(body))
@@ -1278,46 +1349,53 @@ def malformed_battery(conn, version, target):
                 conn.send_frame(0x2, json.dumps(body).encode())
             else:
                 conn.send_frame(0x1, body)
-            msg = answer_to(mid, 3 if expect in ("ignored-2x", "fail-connection") else 5)
+            msg = answer_to(conn, mid, 3 if expect in ("ignored-2x", "fail-connection") else 5)
         except (Closed, OSError) as e:
-            closed_by = name
+            drop(conn)
+            conn = None
+            if expect != "fail-connection":
+                closed_after.append(name)
             if expect == "fail-connection":
-                out(name, True, f"the connection was failed ({e})")
+                report(name, True, f"the connection was failed ({e})")
+            elif judged(expect):
+                report(name, False, f"closed the connection instead of the required response ({e})")
             else:
-                out(name, None, f"the adapter closed the connection ({e}); the frames after it were not sent")
-            break
+                report(name, None, f"closed the connection ({e})")
+            continue
         if msg is not None and msg[0] == 4:
-            if msg[2] not in codes and SPELLINGS.get(msg[2]) in codes:
-                spelled.append(f"{name}: {msg[2]}")
-            elif msg[2] not in codes:
-                bad_codes.append(f"{name}: {msg[2]}")
+            errors_seen += 1
+            if len(msg) < 3 or msg[2] not in codes:
+                bad_codes.append(f"{name}: {msg[2] if len(msg) > 2 else '?'}")
             if not well_formed(msg):
                 bad_shape.append(f"{name}: {json.dumps(msg)[:120]}")
         if expect == "notimplemented":
             ok = msg is not None and msg[0] == 4 and msg[1] == mid and msg[2] == "NotImplemented"
-            out(name, ok, shape(msg))
+            report(name, ok, shape(msg))
         elif expect == "callerror":
-            out(name, msg is not None and msg[0] == 4 and msg[1] == mid, shape(msg))
+            report(name, msg is not None and msg[0] == 4 and msg[1] == mid, shape(msg))
         elif expect == "minus1-2x":
             got = msg is not None and msg[0] == 4 and msg[1] == "-1"
-            out(name, got if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
+            report(name, got if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
         elif expect == "ignored-2x":
-            # Errata 1161/1163 deprecate MessageTypeNotSupported: ignoring the
-            # frame and the deprecated answer both pass.
-            fine = msg is None or (msg[0] == 4 and msg[2] == "MessageTypeNotSupported")
-            out(name, fine if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
+            # Errata 1161/1163 to 2.x Part 4: a frame of an unknown message
+            # type is ignored; any answer to it is a deviation.
+            report(name, (msg is None) if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
         elif expect == "fail-connection":
-            out(name, False, f"the connection stayed open after text that is not UTF-8 ({shape(msg)})")
+            report(name, False, f"the connection stayed open after text that is not UTF-8 ({shape(msg)})")
         else:
-            out(name, None, shape(msg))
-    out("error-codes", not bad_codes, "; ".join(bad_codes) if bad_codes else f"every CALLERROR code is one of {version}'s")
-    if spelled:
-        out("error-code-spelling", None, "the other version's spelling: " + "; ".join(spelled))
-    out("callerror-shape", not bad_shape, "; ".join(bad_shape) if bad_shape else "every CALLERROR has a code, a description and details")
-    if closed_by in (None, "invalid-utf8"):
-        out("survives", None, "the connection stayed open through every malformed frame before the invalid UTF-8")
+            report(name, None, shape(msg))
+    if conn is not None:
+        drop(conn)
+    if errors_seen:
+        out("error-codes", not bad_codes, "; ".join(bad_codes) if bad_codes else f"every CALLERROR code is one of {version}'s")
+        out("callerror-shape", not bad_shape, "; ".join(bad_shape) if bad_shape else "every CALLERROR has a code, a description and details")
     else:
-        out("survives", None, f"closed after {closed_by} (robustness, recorded)")
+        out("error-codes", None, "no CALLERROR received: nothing to check")
+        out("callerror-shape", None, "no CALLERROR received: nothing to check")
+    missing = [n for n, _, _, _ in frames if n not in reported]
+    out("complete", not missing, ("no result for " + ", ".join(missing)) if missing else f"a result for each of the {len(frames)} cases")
+    out("survives", None, ("closed after " + ", ".join(closed_after) + " (robustness, recorded)") if closed_after
+        else "the connection stayed open through every malformed frame before the invalid UTF-8")
 
 
 # ---- auth: HTTP Basic authentication of profiles 1 and 2 ----
@@ -1888,6 +1966,8 @@ def main():
     s.add_argument("--port", type=int, required=True)
     s.add_argument("--subprotocol", required=True)
     s.add_argument("--mode", required=True, choices=["ping", "ext-unoffered", "ext-unknown", "no-context-takeover", "ordering", "errors"])
+    s.add_argument("--reconnect-wait", type=float, default=0,
+                   help="errors: seconds to wait for the station's next connection after a close (client run --reconnect); 0: none")
     s.add_argument("--version", default="2.0.1")
     s.add_argument("--accept-timeout", type=float, default=60)
     s.add_argument("--large-messages", action="store_true")

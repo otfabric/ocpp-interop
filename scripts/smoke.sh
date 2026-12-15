@@ -1113,11 +1113,16 @@ error_checks() {
     if has_role client && jq -e --arg v "${V}" '.versions[$v].client.sends | index("DataTransfer")' <<<"${caps}" >/dev/null 2>&1; then
         out="${WORK}/errors-${VDIR}-station.jsonl"
         port=$((20000 + RANDOM % 20000))
+        # A station that re-dials lets the probe go on with the next case on
+        # a new connection after one that closed; without it the cases left
+        # are reported as not run.
+        local recon=() rwait=0
+        if jq -e --arg v "${V}" '.versions[$v].client.reconnect == true' <<<"${caps}" >/dev/null 2>&1; then recon=(--reconnect); rwait=150; fi
         python3 "${ROOT}/scripts/ws-probe.py" station --port "${port}" --mode errors --version "${V}" --accept-timeout 30 \
-            --subprotocol "${sub}" >"${out}" 2>&1 & pid=$!
+            --reconnect-wait "${rwait}" --subprotocol "${sub}" >"${out}" 2>&1 & pid=$!
         sleep 0.5
         start "${sta}" "${ADAPTER}" --add-host host.docker.internal:host-gateway -- client run --version "${V}" \
-            --url "ws://host.docker.internal:${port}/ocpp"
+            --url "ws://host.docker.internal:${port}/ocpp" ${recon[@]+"${recon[@]}"}
         if wait_ready "${sta}" && wait_line "${out}" 'select(.event == "connected")'; then
             error_steps "errors (station)" "${sta}" "${VDIR}.errors.station"
         else
