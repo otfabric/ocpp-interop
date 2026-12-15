@@ -1253,6 +1253,7 @@ reconnect_loop() {
             problems+=("no CALLs from both ends within 90 s: $(session_calls "${srv}" "${sta}" | tr '\n' ' ')")
             # What the CSMS saw of the station's connections, for the diagnosis.
             problems+=("the CSMS's last connection events: $(events "${srv}" | jq -R -c 'fromjson? | select((.event // "") | startswith("connection-")) | [.time, .event, .reason // .code // .remote]' 2>/dev/null | tail -6 | tr '\n' ' ')")
+            problems+=("the station's: $(events "${sta}" | jq -R -c 'fromjson? | select((.event // "") | startswith("connection-")) | [.time, .event, .reason // .code // .detail]' 2>/dev/null | tail -6 | tr '\n' ' ')")
         fi
         record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" \
             "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
