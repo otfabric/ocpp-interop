@@ -116,12 +116,12 @@ counted by path with
 | | 1.6 | 2.0.1 | 2.1 |
 |---|---|---|---|
 | Request fields | 169 | 640 | 1954 |
-| in the baseline | 158 (93 %) | 420 (65 %) | 761 (38 %) |
-| with the full fixture | 167 (all but 2, below) | 640 (100 %) | 1954 (100 %) |
+| in the baseline | 158 (93 %) | 421 (65 %) | 762 (38 %) |
+| with the full fixture | 167 (all but 2, below) | 639 (all but 1, below) | 1953 (all but 1, below) |
 | Request enumeration values | 254 | 532 | 977 |
-| in the baseline | 64 (25 %) | 134 (25 %) | 149 (15 %) |
-| with the full fixture | 92 (36 %) | 195 (36 %) | 270 (27 %) |
-| with the enums fixtures | 252 (all but 2, below) | 532 (100 %) | 977 (100 %) |
+| in the baseline | 64 (25 %) | 137 (25 %) | 152 (15 %) |
+| with the full fixture | 92 (36 %) | 200 (37 %) | 275 (28 %) |
+| with the enums fixtures | 252 (all but 2, below) | 531 (all but 1, below) | 975 (all but 2, below) |
 | Response fields | 65 | 281 | 583 |
 | decided by a derived answer (below) | 13 | 48 | 48 |
 | in the baseline | 35 (53 %) | 77 (27 %) | 125 (21 %) |
@@ -135,6 +135,11 @@ In 1.6 the chargingProfile of RemoteStartTransaction is a TxProfile
 allows the two fields and the purposes ChargePointMaxProfile and
 TxDefaultProfile there, the specification does not, and no sample sends
 them (docs/FIXTURES.md, "Rules of the specification text").
+In 2.x the profile of RequestStartTransaction has no `transactionId`
+(F01.FR.11), so no sample sends that field, and a ClearChargingProfile
+does not name the purpose ChargingStationExternalConstraints (2.0.1 and
+2.1) or LocalGeneration (2.1) (K10.FR.06), so no sample sends those
+values.
 
 A derived answer (docs/FIXTURES.md, "Answers") is computed by the adapter
 from its request and the fixture's tables: `idTagInfo`/`idTokenInfo` of

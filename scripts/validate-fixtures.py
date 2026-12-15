@@ -264,7 +264,13 @@ def full_errors(fx, path):
 BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
                  "signedMeterData", "digestValue", "priceScheduleSignature"}
 # Integer ranges the OCA schemas give only in the description ("Values: a..b").
-DESCRIBED_RANGES = {"amountMultiplier": (-3, 3)}
+DESCRIBED_RANGES = {"amountMultiplier": (-3, 3), "phaseToUse": (1, 3)}
+# String formats the OCA 2.1 schemas give only in the description ("Regex:";
+# I07.FR.17: tariff times "hh:mm").
+TIME_OF_DAY = re.compile(r"([0-1][0-9]|2[0-3]):[0-5][0-9]")
+FULL_DATE = re.compile(r"([12][0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")
+DESCRIBED_FORMATS = {"startTimeOfDay": TIME_OF_DAY, "endTimeOfDay": TIME_OF_DAY,
+                     "validFromDate": FULL_DATE, "validToDate": FULL_DATE}
 BASE64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
 
 
@@ -322,7 +328,19 @@ def spec_errors(fx):
         if action == "TriggerMessage" and payload.get("requestedMessage") == "StatusNotification" \
                 and "connectorId" not in (payload.get("evse") or {}):
             errors.append(f"{where}: a StatusNotification trigger needs evse.connectorId (OCPP 2.x Part 2 F06.FR.13)")
+        if action == "ClearChargingProfile" and (payload.get("chargingProfileCriteria") or {}).get(
+                "chargingProfilePurpose") in ("ChargingStationExternalConstraints", "LocalGeneration"):
+            errors.append(f"{where}: the CSMS does not clear a ChargingStationExternalConstraints or LocalGeneration "
+                          f"profile (OCPP 2.x Part 2 K10.FR.06)")
         for path, key, value in walk(payload):
+            if isinstance(value, dict) and "chargingSchedule" in value and "transactionId" in value:
+                if value.get("chargingProfilePurpose") != "TxProfile":
+                    errors.append(f"{where}{path}.{key}: transactionId only on a TxProfile (ChargingProfileType, Part 2)")
+                elif action == "RequestStartTransaction":
+                    errors.append(f"{where}{path}.{key}: no transactionId in the profile of a RequestStartTransaction "
+                                  f"(OCPP 2.x Part 2 F01.FR.11)")
+            if key in DESCRIBED_FORMATS and isinstance(value, str) and not DESCRIBED_FORMATS[key].fullmatch(value):
+                errors.append(f"{where}{path}.{key}: {value!r} does not match the format of the OCA schema's description")
             if key == "evse" and isinstance(value, dict) and value.get("id", 1) <= 0:
                 errors.append(f"{where}{path}.evse.id: an EVSE id is > 0 (EVSEType)")
             if version == "2.0.1" and key in ("limit", "minChargingRate") and not one_fraction_digit(value):

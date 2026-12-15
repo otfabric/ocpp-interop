@@ -169,7 +169,7 @@
             "chargingPriority": 7,
             "language1": "language",
             "evseId": [
-              7
+              1
             ],
             "groupIdToken": {
               "additionalInfo": [
@@ -668,7 +668,7 @@
                 "name": "EVSE",
                 "evse": {
                   "id": 1,
-                  "connectorId": 7
+                  "connectorId": 1
                 },
                 "instance": "instance-262"
               },
@@ -1291,7 +1291,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-903"
             },
@@ -1362,7 +1362,7 @@
             }
           ]
         },
-        "evseId": 7,
+        "evseId": 1,
         "groupIdToken": {
           "additionalInfo": [
             {
@@ -1423,8 +1423,7 @@
                 ]
               }
             }
-          ],
-          "transactionId": "transactionId-821"
+          ]
         }
       }
     },
@@ -1441,7 +1440,7 @@
               "name": "EVSE",
               "evse": {
                 "id": 1,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-891"
             },
@@ -1536,7 +1535,7 @@
           ]
         },
         "connectorType": "cType1",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "reserveNowEdgesE14": {
@@ -1566,7 +1565,7 @@
           ]
         },
         "connectorType": "Other1PhMax16A",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "sendLocalListDifferentialE4": {
@@ -1630,7 +1629,7 @@
               "chargingPriority": 7,
               "language1": "language",
               "evseId": [
-                7
+                1
               ],
               "groupIdToken": {
                 "additionalInfo": [
@@ -1668,7 +1667,7 @@
           "display": {
             "evse": {
               "id": 7,
-              "connectorId": 7
+              "connectorId": 1
             },
             "name": "name-912",
             "instance": "instance-765"
@@ -1725,7 +1724,7 @@
               "name": "EVSE",
               "evse": {
                 "id": 1,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-805"
             },

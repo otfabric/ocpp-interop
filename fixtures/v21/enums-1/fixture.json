@@ -175,13 +175,13 @@
                 {
                   "priceKwh": 12.5,
                   "conditions": {
-                    "startTimeOfDay": "startTimeOfDay-959",
-                    "endTimeOfDay": "endTimeOfDay-524",
+                    "startTimeOfDay": "08:00",
+                    "endTimeOfDay": "18:00",
                     "dayOfWeek": [
                       "Tuesday"
                     ],
-                    "validFromDate": "validFromDate-464",
-                    "validToDate": "validToDate-868",
+                    "validFromDate": "2026-01-01",
+                    "validToDate": "2026-12-31",
                     "evseKind": "DC",
                     "minEnergy": 12.5,
                     "maxEnergy": 12.5,
@@ -212,13 +212,13 @@
                 {
                   "priceMinute": 12.5,
                   "conditions": {
-                    "startTimeOfDay": "startTimeOfDay-679",
-                    "endTimeOfDay": "endTimeOfDay-553",
+                    "startTimeOfDay": "08:00",
+                    "endTimeOfDay": "18:00",
                     "dayOfWeek": [
                       "Tuesday"
                     ],
-                    "validFromDate": "validFromDate-425",
-                    "validToDate": "validToDate-618",
+                    "validFromDate": "2026-01-01",
+                    "validToDate": "2026-12-31",
                     "evseKind": "DC",
                     "minEnergy": 12.5,
                     "maxEnergy": 12.5,
@@ -248,13 +248,13 @@
                 {
                   "priceMinute": 12.5,
                   "conditions": {
-                    "startTimeOfDay": "startTimeOfDay-985",
-                    "endTimeOfDay": "endTimeOfDay-235",
+                    "startTimeOfDay": "08:00",
+                    "endTimeOfDay": "18:00",
                     "dayOfWeek": [
                       "Tuesday"
                     ],
-                    "validFromDate": "validFromDate-148",
-                    "validToDate": "validToDate-647",
+                    "validFromDate": "2026-01-01",
+                    "validToDate": "2026-12-31",
                     "evseKind": "DC",
                     "minEnergy": 12.5,
                     "maxEnergy": 12.5,
@@ -283,13 +283,13 @@
               "prices": [
                 {
                   "conditions": {
-                    "startTimeOfDay": "startTimeOfDay-473",
-                    "endTimeOfDay": "endTimeOfDay-304",
+                    "startTimeOfDay": "08:00",
+                    "endTimeOfDay": "18:00",
                     "dayOfWeek": [
                       "Tuesday"
                     ],
-                    "validFromDate": "validFromDate-296",
-                    "validToDate": "validToDate-455",
+                    "validFromDate": "2026-01-01",
+                    "validToDate": "2026-12-31",
                     "evseKind": "DC",
                     "paymentBrand": "paymentBrand-855",
                     "paymentRecognition": "paymentRecognition-1"
@@ -310,13 +310,13 @@
                 {
                   "priceMinute": 12.5,
                   "conditions": {
-                    "startTimeOfDay": "startTimeOfDay-317",
-                    "endTimeOfDay": "endTimeOfDay-596",
+                    "startTimeOfDay": "08:00",
+                    "endTimeOfDay": "18:00",
                     "dayOfWeek": [
                       "Tuesday"
                     ],
-                    "validFromDate": "validFromDate-950",
-                    "validToDate": "validToDate-163",
+                    "validFromDate": "2026-01-01",
+                    "validToDate": "2026-12-31",
                     "evseKind": "DC",
                     "minEnergy": 12.5,
                     "maxEnergy": 12.5,
@@ -345,13 +345,13 @@
               "prices": [
                 {
                   "conditions": {
-                    "startTimeOfDay": "startTimeOfDay-23",
-                    "endTimeOfDay": "endTimeOfDay-413",
+                    "startTimeOfDay": "08:00",
+                    "endTimeOfDay": "18:00",
                     "dayOfWeek": [
                       "Tuesday"
                     ],
-                    "validFromDate": "validFromDate-991",
-                    "validToDate": "validToDate-187",
+                    "validFromDate": "2026-01-01",
+                    "validToDate": "2026-12-31",
                     "evseKind": "DC",
                     "paymentBrand": "paymentBrand-232",
                     "paymentRecognition": "paymentRecognition-1"
@@ -413,7 +413,7 @@
             "language1": "language",
             "language2": "language",
             "evseId": [
-              7
+              1
             ],
             "personalMessage": {
               "format": "HTML",
@@ -1148,7 +1148,7 @@
                 "name": "EVSE",
                 "evse": {
                   "id": 1,
-                  "connectorId": 7
+                  "connectorId": 1
                 },
                 "instance": "instance-138"
               },
@@ -2709,7 +2709,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-953"
             },
@@ -2756,7 +2756,7 @@
               "name": "ChargingStation",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-800"
             },
@@ -3274,7 +3274,7 @@
             }
           ]
         },
-        "evseId": 7,
+        "evseId": 1,
         "groupIdToken": {
           "additionalInfo": [
             {
@@ -3293,7 +3293,6 @@
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
           "validTo": "2026-01-02T03:04:05Z",
-          "transactionId": "transactionId-541",
           "maxOfflineDuration": 7,
           "chargingSchedule": [
             {
@@ -3492,7 +3491,7 @@
               "name": "ocppcommctrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-64"
             },
@@ -3507,7 +3506,7 @@
               "name": "ChargingStation",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-64"
             },
@@ -3522,7 +3521,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-64"
             },
@@ -3537,7 +3536,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-64"
             },
@@ -3575,7 +3574,7 @@
               "name": "ChargingStation",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-439"
             },
@@ -3591,7 +3590,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-439"
             },
@@ -3607,7 +3606,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-439"
             },
@@ -3831,7 +3830,6 @@
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
           "validTo": "2026-01-02T03:04:05Z",
-          "transactionId": "transactionId-845",
           "maxOfflineDuration": 7,
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
@@ -3855,7 +3853,7 @@
         "operationalStatus": "Operative",
         "evse": {
           "id": 1,
-          "connectorId": 7
+          "connectorId": 1
         }
       }
     },
@@ -3923,13 +3921,13 @@
               {
                 "priceKwh": 0.3,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-554",
-                  "endTimeOfDay": "endTimeOfDay-229",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-107",
-                  "validToDate": "validToDate-997",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -3967,13 +3965,13 @@
               {
                 "priceMinute": 12.5,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-416",
-                  "endTimeOfDay": "endTimeOfDay-643",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-460",
-                  "validToDate": "validToDate-620",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -4003,13 +4001,13 @@
               {
                 "priceMinute": 12.5,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-479",
-                  "endTimeOfDay": "endTimeOfDay-909",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-140",
-                  "validToDate": "validToDate-487",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -4038,13 +4036,13 @@
             "prices": [
               {
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-394",
-                  "endTimeOfDay": "endTimeOfDay-766",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-12",
-                  "validToDate": "validToDate-945",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "paymentBrand": "paymentBrand-50",
                   "paymentRecognition": "paymentRecognition-6"
@@ -4065,13 +4063,13 @@
               {
                 "priceMinute": 12.5,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-530",
-                  "endTimeOfDay": "endTimeOfDay-788",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-398",
-                  "validToDate": "validToDate-214",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -4100,13 +4098,13 @@
             "prices": [
               {
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-419",
-                  "endTimeOfDay": "endTimeOfDay-394",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-982",
-                  "validToDate": "validToDate-999",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "paymentBrand": "paymentBrand-187",
                   "paymentRecognition": "paymentRecognition-9"
@@ -4161,7 +4159,7 @@
         "tariffIds": [
           "OTF-TARIFF-0001"
         ],
-        "evseId": 7
+        "evseId": 1
       }
     },
     "setDERControlEdgesE1": {
@@ -4867,7 +4865,7 @@
             "display": {
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "name": "name-992",
               "instance": "instance-247"
@@ -5383,7 +5381,7 @@
               "name": "EVSE",
               "evse": {
                 "id": 1,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-662"
             },
@@ -5610,7 +5608,6 @@
             "recurrencyKind": "Weekly",
             "validFrom": "2026-01-02T03:04:05Z",
             "validTo": "2026-01-02T03:04:05Z",
-            "transactionId": "transactionId-518",
             "maxOfflineDuration": 7,
             "invalidAfterOfflineDuration": true,
             "dynUpdateInterval": 7,
@@ -5828,7 +5825,7 @@
             "component": {
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "name": "name-713",
               "instance": "instance-87"
@@ -5855,7 +5852,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-903"
             },
@@ -5905,7 +5902,7 @@
           ]
         },
         "connectorType": "connectorType-676",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "sendLocalListDifferentialE1": {
@@ -5980,7 +5977,7 @@
               "language1": "language",
               "language2": "language",
               "evseId": [
-                7
+                1
               ],
               "personalMessage": {
                 "format": "HTML",
@@ -6007,7 +6004,7 @@
           "display": {
             "evse": {
               "id": 7,
-              "connectorId": 7
+              "connectorId": 1
             },
             "name": "name-863",
             "instance": "instance-453"
@@ -6087,7 +6084,7 @@
               "name": "EVSE",
               "evse": {
                 "id": 1,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-11"
             },
@@ -6187,13 +6184,13 @@
               {
                 "priceKwh": 0.35,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-177",
-                  "endTimeOfDay": "endTimeOfDay-914",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-720",
-                  "validToDate": "validToDate-978",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -6231,13 +6228,13 @@
               {
                 "priceMinute": 12.5,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-910",
-                  "endTimeOfDay": "endTimeOfDay-96",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-418",
-                  "validToDate": "validToDate-543",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -6267,13 +6264,13 @@
               {
                 "priceMinute": 12.5,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-957",
-                  "endTimeOfDay": "endTimeOfDay-267",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-529",
-                  "validToDate": "validToDate-715",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -6302,13 +6299,13 @@
             "prices": [
               {
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-547",
-                  "endTimeOfDay": "endTimeOfDay-86",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-741",
-                  "validToDate": "validToDate-577",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "paymentBrand": "paymentBrand-11",
                   "paymentRecognition": "paymentRecognition-2"
@@ -6329,13 +6326,13 @@
               {
                 "priceMinute": 12.5,
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-332",
-                  "endTimeOfDay": "endTimeOfDay-284",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-561",
-                  "validToDate": "validToDate-179",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "minEnergy": 12.5,
                   "maxEnergy": 12.5,
@@ -6364,13 +6361,13 @@
             "prices": [
               {
                 "conditions": {
-                  "startTimeOfDay": "startTimeOfDay-522",
-                  "endTimeOfDay": "endTimeOfDay-511",
+                  "startTimeOfDay": "08:00",
+                  "endTimeOfDay": "18:00",
                   "dayOfWeek": [
                     "Tuesday"
                   ],
-                  "validFromDate": "validFromDate-795",
-                  "validToDate": "validToDate-249",
+                  "validFromDate": "2026-01-01",
+                  "validToDate": "2026-12-31",
                   "evseKind": "DC",
                   "paymentBrand": "paymentBrand-24",
                   "paymentRecognition": "paymentRecognition-9"

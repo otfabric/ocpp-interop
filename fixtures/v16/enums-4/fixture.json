@@ -188,7 +188,7 @@
       "GetCompositeSchedule": {
         "payload": {
           "status": "Accepted",
-          "connectorId": 7,
+          "connectorId": 1,
           "scheduleStart": "2026-01-02T03:04:05Z",
           "chargingSchedule": {
             "duration": 7,
@@ -564,7 +564,7 @@
       "from": "csms",
       "payload": {
         "requestedMessage": "MeterValues",
-        "connectorId": 7
+        "connectorId": 1
       }
     },
     "extendedTriggerStatusAllE4": {
@@ -572,7 +572,7 @@
       "from": "csms",
       "payload": {
         "requestedMessage": "MeterValues",
-        "connectorId": 7
+        "connectorId": 1
       }
     },
     "firmwareStatusE4": {

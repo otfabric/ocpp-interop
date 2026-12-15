@@ -188,7 +188,7 @@
       "GetCompositeSchedule": {
         "payload": {
           "status": "Accepted",
-          "connectorId": 7,
+          "connectorId": 1,
           "scheduleStart": "2026-01-02T03:04:05Z",
           "chargingSchedule": {
             "duration": 7,
@@ -573,7 +573,7 @@
       "from": "csms",
       "payload": {
         "requestedMessage": "FirmwareStatusNotification",
-        "connectorId": 7
+        "connectorId": 1
       }
     },
     "extendedTriggerStatusAllE2": {
@@ -581,7 +581,7 @@
       "from": "csms",
       "payload": {
         "requestedMessage": "FirmwareStatusNotification",
-        "connectorId": 7
+        "connectorId": 1
       }
     },
     "diagnosticsStatusE2": {
@@ -603,7 +603,7 @@
       "from": "csms",
       "payload": {
         "idTag": "04A1B2C3D4E5F6",
-        "connectorId": 7,
+        "connectorId": 1,
         "chargingProfile": {
           "chargingProfileId": 7,
           "transactionId": 7,
@@ -955,7 +955,7 @@
       "from": "csms",
       "payload": {
         "id": 7,
-        "connectorId": 7,
+        "connectorId": 1,
         "chargingProfilePurpose": "TxProfile",
         "stackLevel": 7
       }

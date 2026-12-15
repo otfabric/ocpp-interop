@@ -101,6 +101,8 @@ def make(schema, root, path, name, given=None, pad=True):
             return NOW
         if fmt == "uri":
             return f"https://example.com/{name}"
+        if name in FORMATTED:
+            return FORMATTED[name]  # "Regex: ..." in the description (I07.FR.17)
         text = f"{name}-{int(hashlib.sha256(path.encode()).hexdigest(), 16) % 1000}"
         limit = schema.get("maxLength")
         if name in BASE64_FIELDS:
@@ -119,7 +121,9 @@ def make(schema, root, path, name, given=None, pad=True):
         m = DESCRIBED_RANGE.search(schema.get("description", ""))
         if m:
             lo, hi = int(m.group(1)), int(m.group(2))
-        v = 7
+        # An EVSE and connector of the fixture's station (EVSE 1, connector 1):
+        # a peer may refuse an id that it does not know (ReserveNow).
+        v = 1 if name in ("evseId", "connectorId") else 7
         if lo is not None and v < lo:
             v = int(lo)
         if hi is not None and v > hi:
@@ -146,6 +150,11 @@ def make(schema, root, path, name, given=None, pad=True):
 # Fields whose description in the OCA schemas says "Base64 encoded".
 BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
                  "signedMeterData", "digestValue", "priceScheduleSignature"}
+
+# Strings whose format the OCA 2.1 schemas give only in the description
+# ("Regex: ..."; I07.FR.17: tariff times are "hh:mm").
+FORMATTED = {"startTimeOfDay": "08:00", "endTimeOfDay": "18:00",
+             "validFromDate": "2026-01-01", "validToDate": "2026-12-31"}
 
 # An integer range the OCA schemas give only in a field's description.
 DESCRIBED_RANGE = re.compile(r"Values: (-?[0-9]+)\.\.(-?[0-9]+)")
@@ -190,6 +199,18 @@ def spec_fixups(vdir, action, payload, base=None):
         # Part 2); the schema allows "" for every type, a peer may refuse it.
         if d.get("idToken") == "" and d.get("type") not in (None, "NoAuthorization"):
             d["idToken"] = "OTF0001"
+    for d in dicts(payload):
+        # transactionId "SHALL only be included when ChargingProfilePurpose is
+        # set to TxProfile" (ChargingProfileType, Part 2); F01.FR.11: never in
+        # the profile of a RequestStartTransaction.
+        if "chargingProfilePurpose" in d and "chargingSchedule" in d and \
+                (d["chargingProfilePurpose"] != "TxProfile" or action == "RequestStartTransaction"):
+            d.pop("transactionId", None)
+    if action == "ClearChargingProfile":  # K10.FR.06: not these purposes
+        crit = payload.get("chargingProfileCriteria")
+        if isinstance(crit, dict) and crit.get("chargingProfilePurpose") in \
+                ("ChargingStationExternalConstraints", "LocalGeneration"):
+            crit["chargingProfilePurpose"] = "TxDefaultProfile"
     if action == "ClearChargingProfile":  # K10.FR.02: the id or criteria
         if "chargingProfileId" in payload and "chargingProfileCriteria" in payload:
             payload.pop("chargingProfileCriteria" if "chargingProfileId" in base else "chargingProfileId")

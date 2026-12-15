@@ -363,7 +363,10 @@ and [scripts/validate-fixtures.py](../scripts/validate-fixtures.py)
 | 2.x | a TriggerMessage of StatusNotification with an `evse` gives its `connectorId` | Part 2 F06.FR.13 |
 | 2.x | an EVSE `id` is > 0 | the description of EVSEType in the schemas |
 | 2.0.1 | `limit` and `minChargingRate` of a schedule have at most one digit fraction | the descriptions in the 2.0.1 schemas |
-| 2.x | integers within a range the description gives ("Values: -3..3" of `amountMultiplier`) | the descriptions in the schemas |
+| 2.x | integers within a range the description gives ("Values: -3..3" of `amountMultiplier`, "Values: 1..3" of `phaseToUse`) | the descriptions in the schemas |
+| 2.x | `transactionId` only on a TxProfile, and never in the profile of RequestStartTransaction | ChargingProfileType in Part 2; Part 2 F01.FR.11 |
+| 2.x | a ClearChargingProfile does not name the purpose ChargingStationExternalConstraints (or, in 2.1, LocalGeneration) | Part 2 K10.FR.06 |
+| 2.1 | `startTimeOfDay` and `endTimeOfDay` are "hh:mm", `validFromDate` and `validToDate` a full date | Part 2 I07.FR.17; the descriptions in the 2.1 schemas ("Regex: ...") |
 | 2.x | fields the schemas describe as Base64 (`signature`, `publicKey`, `signedMeterData`, `exiRequest`, `exiResponse`, `ocspResult`, in 2.1 `digestValue`, `priceScheduleSignature`) are Base64 | the descriptions in the schemas |
 
 Three choices are ours, not the specification's. An `idToken` is empty
@@ -376,6 +379,13 @@ of the two, valid under either reading, and the full and enums generators
 keep the one the baseline sample gives. A StatusNotification trigger with
 an EVSE but no connector is left out of 2.x rather than given a connector
 that changes what it tests; `triggerStatusConnector` covers a connector.
+
+A fourth choice: the generators give an `evseId` or `connectorId` they add the value 1,
+an EVSE and connector of the fixture's station: the schemas allow any, but a
+peer may refuse one its station does not have (ReserveNow). A reported
+TxProfile with its `transactionId` has a baseline sample of its own
+(`reportChargingProfilesTx`); a generated profile of another purpose has
+no `transactionId`.
 
 ## Full fixtures
 

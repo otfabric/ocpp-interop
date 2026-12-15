@@ -163,7 +163,7 @@
             "chargingPriority": 7,
             "language1": "language",
             "evseId": [
-              7
+              1
             ],
             "groupIdToken": {
               "additionalInfo": [
@@ -662,7 +662,7 @@
                 "name": "EVSE",
                 "evse": {
                   "id": 1,
-                  "connectorId": 7
+                  "connectorId": 1
                 },
                 "instance": "instance-262"
               },
@@ -1112,7 +1112,7 @@
           ]
         },
         "connectorType": "s309-3P-32A",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "reserveNowEdgesE19": {
@@ -1142,7 +1142,7 @@
           ]
         },
         "connectorType": "wResonant",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "sendLocalListDifferentialE9": {
@@ -1206,7 +1206,7 @@
               "chargingPriority": 7,
               "language1": "language",
               "evseId": [
-                7
+                1
               ],
               "groupIdToken": {
                 "additionalInfo": [

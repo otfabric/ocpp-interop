@@ -169,7 +169,7 @@
             "chargingPriority": 7,
             "language1": "language",
             "evseId": [
-              7
+              1
             ],
             "groupIdToken": {
               "additionalInfo": [
@@ -674,7 +674,7 @@
                 "name": "EVSE",
                 "evse": {
                   "id": 1,
-                  "connectorId": 7
+                  "connectorId": 1
                 },
                 "instance": "instance-262xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
               },
@@ -1062,7 +1062,7 @@
         "reservationId": 7,
         "evse": {
           "id": 7,
-          "connectorId": 7
+          "connectorId": 1
         },
         "idToken": {
           "additionalInfo": [
@@ -1121,7 +1121,7 @@
         "reservationId": 7,
         "evse": {
           "id": 7,
-          "connectorId": 7
+          "connectorId": 1
         },
         "idToken": {
           "additionalInfo": [
@@ -1329,7 +1329,7 @@
         "reservationId": 7,
         "evse": {
           "id": 7,
-          "connectorId": 7
+          "connectorId": 1
         },
         "idToken": {
           "additionalInfo": [
@@ -1405,7 +1405,7 @@
         "reservationId": 7,
         "evse": {
           "id": 7,
-          "connectorId": 7
+          "connectorId": 1
         },
         "idToken": {
           "additionalInfo": [
@@ -1585,7 +1585,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-903xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -1631,7 +1631,7 @@
               "name": "ChargingStation",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-9xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -1917,7 +1917,7 @@
         "requestedMessage": "MeterValues",
         "evse": {
           "id": 1,
-          "connectorId": 7
+          "connectorId": 1
         }
       }
     },
@@ -1953,7 +1953,7 @@
             }
           ]
         },
-        "evseId": 7,
+        "evseId": 1,
         "groupIdToken": {
           "additionalInfo": [
             {
@@ -2014,8 +2014,7 @@
                 ]
               }
             }
-          ],
-          "transactionId": "transactionId-821xxxxxxxxxxxxxxxxxxx"
+          ]
         }
       }
     },
@@ -2101,8 +2100,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
-          "transactionId": "transactionId-434xxxxxxxxxxxxxxxxxxx"
+          "validTo": "2026-01-02T03:04:05Z"
         }
       }
     },
@@ -2189,8 +2187,7 @@
                 ]
               }
             }
-          ],
-          "transactionId": "transactionId-884xxxxxxxxxxxxxxxxxxx"
+          ]
         }
       }
     },
@@ -2211,7 +2208,7 @@
               "name": "ocppcommctrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-262xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -2226,7 +2223,7 @@
               "name": "ChargingStation",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-262"
             },
@@ -2241,7 +2238,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-262"
             },
@@ -2256,7 +2253,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-262"
             },
@@ -2294,7 +2291,7 @@
               "name": "ChargingStation",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-440xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -2310,7 +2307,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-440"
             },
@@ -2326,7 +2323,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-440"
             },
@@ -2374,7 +2371,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-22xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -2397,7 +2394,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-23xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -2416,7 +2413,7 @@
       "from": "csms",
       "payload": {
         "type": "Immediate",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "triggerHeartbeat": {
@@ -2426,7 +2423,7 @@
         "requestedMessage": "Heartbeat",
         "evse": {
           "id": 7,
-          "connectorId": 7
+          "connectorId": 1
         }
       }
     },
@@ -2485,8 +2482,7 @@
           ],
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
-          "transactionId": "transactionId-234xxxxxxxxxxxxxxxxxxx"
+          "validTo": "2026-01-02T03:04:05Z"
         }
       }
     },
@@ -2505,7 +2501,7 @@
         "operationalStatus": "Inoperative",
         "evse": {
           "id": 1,
-          "connectorId": 7
+          "connectorId": 1
         }
       }
     },
@@ -6837,8 +6833,7 @@
             }
           ],
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
-          "transactionId": "transactionId-843xxxxxxxxxxxxxxxxxxx"
+          "validTo": "2026-01-02T03:04:05Z"
         }
       }
     },
@@ -6897,8 +6892,7 @@
           ],
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
-          "transactionId": "transactionId-558xxxxxxxxxxxxxxxxxxx"
+          "validTo": "2026-01-02T03:04:05Z"
         }
       }
     },
@@ -7095,7 +7089,7 @@
             "display": {
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "name": "name-81xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
               "instance": "instance-680xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -7205,7 +7199,7 @@
               "name": "EVSE",
               "evse": {
                 "id": 1,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-891xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -7296,8 +7290,72 @@
             ],
             "recurrencyKind": "Weekly",
             "validFrom": "2026-01-02T03:04:05Z",
-            "validTo": "2026-01-02T03:04:05Z",
-            "transactionId": "transactionId-810xxxxxxxxxxxxxxxxxxx"
+            "validTo": "2026-01-02T03:04:05Z"
+          }
+        ],
+        "tbc": true
+      }
+    },
+    "reportChargingProfilesTx": {
+      "action": "ReportChargingProfiles",
+      "from": "station",
+      "payload": {
+        "requestId": 13,
+        "chargingLimitSource": "CSO",
+        "evseId": 1,
+        "chargingProfile": [
+          {
+            "id": 2,
+            "stackLevel": 0,
+            "chargingProfilePurpose": "TxProfile",
+            "chargingProfileKind": "Relative",
+            "transactionId": "OTF-TX-0001",
+            "chargingSchedule": [
+              {
+                "id": 2,
+                "chargingRateUnit": "A",
+                "chargingSchedulePeriod": [
+                  {
+                    "startPeriod": 0,
+                    "limit": 16.0,
+                    "numberPhases": 7,
+                    "phaseToUse": 3
+                  }
+                ],
+                "startSchedule": "2026-01-02T03:04:05Z",
+                "duration": 7,
+                "minChargingRate": 12.5,
+                "salesTariff": {
+                  "id": 7,
+                  "salesTariffDescription": "salesTariffDescription-741xxxxxx",
+                  "numEPriceLevels": 7,
+                  "salesTariffEntry": [
+                    {
+                      "relativeTimeInterval": {
+                        "start": 7,
+                        "duration": 7
+                      },
+                      "ePriceLevel": 7,
+                      "consumptionCost": [
+                        {
+                          "startValue": 12.5,
+                          "cost": [
+                            {
+                              "costKind": "CarbonDioxideEmission",
+                              "amount": 7,
+                              "amountMultiplier": 3
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ],
+            "recurrencyKind": "Daily",
+            "validFrom": "2026-01-02T03:04:05Z",
+            "validTo": "2026-01-02T03:04:05Z"
           }
         ],
         "tbc": true
@@ -7608,7 +7666,7 @@
             "component": {
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "name": "name-813xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
               "instance": "instance-126xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -7635,7 +7693,7 @@
               "name": "OCPPCommCtrlr",
               "evse": {
                 "id": 7,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-788xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },
@@ -7700,7 +7758,7 @@
           ]
         },
         "connectorType": "cG105",
-        "evseId": 7
+        "evseId": 1
       }
     },
     "cancelReservationEdges": {
@@ -7725,7 +7783,7 @@
         "operationalStatus": "Operative",
         "evse": {
           "id": 7,
-          "connectorId": 7
+          "connectorId": 1
         }
       }
     },
@@ -7841,7 +7899,7 @@
               "chargingPriority": 7,
               "language1": "language",
               "evseId": [
-                7
+                1
               ],
               "groupIdToken": {
                 "additionalInfo": [
@@ -7888,7 +7946,7 @@
               "chargingPriority": 7,
               "language1": "language",
               "evseId": [
-                7
+                1
               ],
               "groupIdToken": {
                 "additionalInfo": [
@@ -7935,7 +7993,7 @@
               "chargingPriority": 7,
               "language1": "language",
               "evseId": [
-                7
+                1
               ],
               "groupIdToken": {
                 "additionalInfo": [
@@ -7982,7 +8040,7 @@
               "chargingPriority": 7,
               "language1": "language",
               "evseId": [
-                7
+                1
               ],
               "groupIdToken": {
                 "additionalInfo": [
@@ -8020,7 +8078,7 @@
           "display": {
             "evse": {
               "id": 7,
-              "connectorId": 7
+              "connectorId": 1
             },
             "name": "name-912xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "instance": "instance-765xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -8091,7 +8149,7 @@
               "name": "EVSE",
               "evse": {
                 "id": 1,
-                "connectorId": 7
+                "connectorId": 1
               },
               "instance": "instance-805xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
             },

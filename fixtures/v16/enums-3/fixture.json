@@ -188,7 +188,7 @@
       "GetCompositeSchedule": {
         "payload": {
           "status": "Rejected",
-          "connectorId": 7,
+          "connectorId": 1,
           "scheduleStart": "2026-01-02T03:04:05Z",
           "chargingSchedule": {
             "duration": 7,
@@ -573,7 +573,7 @@
       "from": "csms",
       "payload": {
         "requestedMessage": "Heartbeat",
-        "connectorId": 7
+        "connectorId": 1
       }
     },
     "extendedTriggerStatusAllE3": {
@@ -581,7 +581,7 @@
       "from": "csms",
       "payload": {
         "requestedMessage": "Heartbeat",
-        "connectorId": 7
+        "connectorId": 1
       }
     },
     "diagnosticsStatusE3": {
