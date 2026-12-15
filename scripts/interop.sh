@@ -626,7 +626,7 @@ pairing() {  # pairing <client adapter> <server adapter>
             continue
         fi
         exchange "${VDIR}.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
     # A token the fixture does not know: derived answer Invalid.
     if [[ "${OCPP}" == 1.6 ]]; then payload='{"idTag":"04UNKNOWN00001"}'
     else payload='{"idToken":{"idToken":"04000000000001","type":"ISO14443"}}'; fi
@@ -639,7 +639,7 @@ pairing() {  # pairing <client adapter> <server adapter>
             continue
         fi
         exchange "${VDIR}.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
     if [[ "${OCPP}" == 1.6 ]]; then
         # A configuration key the fixture does not know: unknownKey.
         exchange "${VDIR}.from-csms.get-configuration-unknown" "${client}" "${server}" server "${srv}" "${sta}" GetConfiguration \
@@ -853,7 +853,7 @@ fixture_pass() {
             continue
         fi
         exchange "${VDIR}.${fxname}.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${host}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${host}")
     if declares "${server}" '.features.fixtureAnswers == false'; then FIXTURE="${saved}"; fi
     while IFS=$'\t' read -r name action payload; do
         if is_send "${action}"; then
@@ -861,7 +861,7 @@ fixture_pass() {
             continue
         fi
         exchange "${VDIR}.${fxname}.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${host}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${host}")
     FIXTURE="${saved}"
     stop_container "${sta}"; stop_container "${srv}"
 }
@@ -1381,14 +1381,14 @@ relayed_pairing() {
             continue
         fi
         exchange "${VDIR}.lc.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
     while IFS=$'\t' read -r name action payload; do
         if is_send "${action}"; then
             send_sample "${VDIR}.lc.send.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
             continue
         fi
         exchange "${VDIR}.lc.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
 
     # Through the controller as between the two: messages up to 120 KiB,
     # CALLs crossing, and the edge identities, all at once (one upstream
