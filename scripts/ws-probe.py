@@ -513,17 +513,21 @@ def csms(args):
             out("connect", False, f"{type(e).__name__} {e}")
             return 0
         print(json.dumps({"event": "connected"}), flush=True)
+        def reopen():
+            c = connect()
+            call(c, "BootNotification", boot, time.monotonic() + TIMEOUT)
+            return c
         try:
-            if scripted_errors(conn, args.version, time.monotonic() + 300):
-                def reopen():
-                    c = connect()
-                    call(c, "BootNotification", boot, time.monotonic() + TIMEOUT)
-                    return c
-                malformed_battery(conn, args.version, "csms", reopen)
-                return 0
-            out("errors", False, "the harness never sent done")
+            finished = scripted_errors(conn, args.version, time.monotonic() + 300)
         except (Closed, OSError) as e:
-            out("errors", False, f"the connection closed: {e}")
+            # The harness judges and records those steps itself; the
+            # malformed frames still run, on a new connection.
+            out("scripted-steps", None, f"the CSMS closed the connection during the scripted steps: {e}")
+            conn, finished = None, True
+        if finished:
+            malformed_battery(conn, args.version, "csms", reopen)
+            return 0
+        out("errors", False, "the harness never sent done")
         conn.close()
         return 0
 
@@ -738,17 +742,19 @@ def station(args):
 
     if args.mode == "errors":
         print(json.dumps({"event": "connected"}), flush=True)
+        reopen = None
+        if args.reconnect_wait:
+            def reopen():
+                return accept_station(srv, args.subprotocol, args.reconnect_wait)
         try:
-            if scripted_errors(conn, args.version, time.monotonic() + 300):
-                reopen = None
-                if args.reconnect_wait:
-                    def reopen():
-                        return accept_station(srv, args.subprotocol, args.reconnect_wait)
-                malformed_battery(conn, args.version, "station", reopen)
-                return 0
-            out("errors", False, "the harness never sent done")
+            finished = scripted_errors(conn, args.version, time.monotonic() + 300)
         except (Closed, OSError) as e:
-            out("errors", False, f"the connection closed: {e}")
+            out("scripted-steps", None, f"the station closed the connection during the scripted steps: {e}")
+            conn, finished = None, True
+        if finished:
+            malformed_battery(conn, args.version, "station", reopen)
+            return 0
+        out("errors", False, "the harness never sent done")
         conn.close()
         return 0
 
