@@ -76,6 +76,7 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 - `seanlee`: the station reports a request as the library writes it on the wire.
 - `lorenzodonini`: date-times keep their fraction of a second (RFC 3339 with nanoseconds).
 - Full and enums samples: a generated `evseId` or `connectorId` is an EVSE and connector of the fixture's station; a reported TxProfile has a sample of its own (`reportChargingProfilesTx`).
+- Charging profiles the CSMS sends keep the rules of Part 2 that the schemas do not express: the profile of RequestStartTransaction is a TxProfile (F01.FR.09); SetChargingProfile sets no ChargingStationExternalConstraints (K01.FR.22), a TxProfile only for an EVSE > 0 and a transaction (K01.FR.16, K01.FR.03), one schedule (K01.FR.34; the 2.x `setChargingProfileTx` had three), no Relative station maximum (K01.FR.38) and no `startSchedule` in a Relative profile (K01.FR.41). Generated profiles are valid until 2035 instead of an expired 2026-01-02. `validate-fixtures` checks the rules.
 
 ---
 
