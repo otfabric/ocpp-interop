@@ -431,7 +431,7 @@
               {
                 "value": "1234",
                 "measurand": "Temperature",
-                "unit": "kWh",
+                "unit": "varh",
                 "context": "Sample.Periodic",
                 "format": "SignedData",
                 "phase": "L3-L1",
@@ -440,7 +440,7 @@
               {
                 "value": "7360",
                 "measurand": "Temperature",
-                "unit": "kWh",
+                "unit": "varh",
                 "context": "Sample.Periodic",
                 "format": "SignedData",
                 "phase": "L3-L1",
@@ -559,20 +559,20 @@
         ]
       }
     },
-    "triggerStatusConnector0E4": {
+    "triggerStatusAllE4": {
       "action": "TriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "MeterValues",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
-    "extendedTriggerStatusConnector0E4": {
+    "extendedTriggerStatusAllE4": {
       "action": "ExtendedTriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "MeterValues",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
     "firmwareStatusE4": {

@@ -838,8 +838,13 @@ pairing() {  # pairing <client adapter> <server adapter>
 # answers, and the station's requests to the fixture's.
 fixture_pass() {
     local client="$1" server="$2" fxname="$3" srv="fx-$2-${RUN_ID}" sta="fxsta-$1-${RUN_ID}" saved="${FIXTURE}" name action payload
-    local fx="/fx/${VDIR}/${fxname}/fixture.json" host="${ROOT}/fixtures/${VDIR}/${fxname}/fixture.json"
-    start "${srv}" "${server}" -v "${ROOT}/fixtures:/fx:ro" -- server --version "${OCPP}" --fixture "${fx}"
+    local fx="/fx/${VDIR}/${fxname}/fixture.json" host="${ROOT}/fixtures/${VDIR}/${fxname}/fixture.json" srvfx
+    # A server that does not answer from the fixture (fixtureAnswers false)
+    # is held to the baseline's answers below, so it gets the baseline: the
+    # full and enums fixtures would give it other boot statuses and tokens.
+    srvfx="${fx}"
+    if declares "${server}" '.features.fixtureAnswers == false'; then srvfx="/fx/${VDIR}/baseline/fixture.json"; fi
+    start "${srv}" "${server}" -v "${ROOT}/fixtures:/fx:ro" -- server --version "${OCPP}" --fixture "${srvfx}"
     wait_ready "${srv}" && start "${sta}" "${client}" -v "${ROOT}/fixtures:/fx:ro" -- client run --version "${OCPP}" \
         --url "ws://${srv}:9000/ocpp" --fixture "${fx}"
     if ! { wait_ready "${srv}" && wait_ready "${sta}"; }; then

@@ -431,7 +431,7 @@
               {
                 "value": "1234",
                 "measurand": "Frequency",
-                "unit": "Wh",
+                "unit": "kWh",
                 "context": "Sample.Clock",
                 "format": "Raw",
                 "phase": "L2-L3",
@@ -440,7 +440,7 @@
               {
                 "value": "7360",
                 "measurand": "Frequency",
-                "unit": "Wh",
+                "unit": "kWh",
                 "context": "Sample.Clock",
                 "format": "Raw",
                 "phase": "L2-L3",
@@ -568,20 +568,20 @@
         "data": "quote \" backslash \\ slash / \b\f\n\r\t nul \u0000 bmp é€ astral 😀 json {\"a\":[1,2]}"
       }
     },
-    "triggerStatusConnector0E3": {
+    "triggerStatusAllE3": {
       "action": "TriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "Heartbeat",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
-    "extendedTriggerStatusConnector0E3": {
+    "extendedTriggerStatusAllE3": {
       "action": "ExtendedTriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "Heartbeat",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
     "diagnosticsStatusE3": {

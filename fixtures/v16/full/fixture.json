@@ -483,7 +483,7 @@
                 "measurand": "Energy.Reactive.Import.Interval",
                 "phase": "L3-N",
                 "location": "Cable",
-                "unit": "varh"
+                "unit": "Celcius"
               }
             ]
           },
@@ -497,7 +497,7 @@
                 "measurand": "Energy.Reactive.Import.Interval",
                 "phase": "L3-N",
                 "location": "Cable",
-                "unit": "varh"
+                "unit": "Celcius"
               }
             ]
           }
@@ -645,12 +645,12 @@
         "data": "data-728"
       }
     },
-    "triggerStatusConnector0": {
+    "triggerStatusAll": {
       "action": "TriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "StatusNotification",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
     "triggerMeterValuesHighest": {
@@ -661,12 +661,12 @@
         "connectorId": 2147483647
       }
     },
-    "extendedTriggerStatusConnector0": {
+    "extendedTriggerStatusAll": {
       "action": "ExtendedTriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "StatusNotification",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
     "dataTransfer": {
@@ -759,8 +759,6 @@
           "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Recurring",
           "recurrencyKind": "Daily",
-          "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
           "chargingSchedule": {
             "duration": 7,
             "startSchedule": "2026-01-02T03:04:05Z",
@@ -807,9 +805,7 @@
             "minChargingRate": 12.5
           },
           "transactionId": 7,
-          "recurrencyKind": "Weekly",
-          "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z"
+          "recurrencyKind": "Weekly"
         }
       }
     },
@@ -833,8 +829,6 @@
           "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Recurring",
           "recurrencyKind": "Daily",
-          "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
           "chargingSchedule": {
             "duration": 7,
             "startSchedule": "2026-01-02T03:04:05Z",
@@ -971,7 +965,7 @@
             "idTag": "04BLOCKED00001",
             "idTagInfo": {
               "expiryDate": "2026-01-02T03:04:05Z",
-              "parentIdTag": "parentIdTag-471xxxxx",
+              "parentIdTag": "parentIdTag-471",
               "status": "Blocked"
             }
           }
@@ -1091,8 +1085,6 @@
           "stackLevel": 0,
           "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Absolute",
-          "validFrom": "2026-01-01T00:00:00Z",
-          "validTo": "2027-01-01T00:00:00.5Z",
           "chargingSchedule": {
             "duration": 86400,
             "startSchedule": "2026-01-01T00:00:00Z",
@@ -1379,7 +1371,6 @@
             ],
             "minChargingRate": 12.5
           },
-          "transactionId": 7,
           "validFrom": "2026-01-02T03:04:05Z",
           "validTo": "2026-01-02T03:04:05Z"
         }
@@ -1408,7 +1399,6 @@
             "startSchedule": "2026-01-02T03:04:05Z",
             "minChargingRate": 12.5
           },
-          "transactionId": 7,
           "recurrencyKind": "Daily",
           "validFrom": "2026-01-02T03:04:05Z",
           "validTo": "2026-01-02T03:04:05Z"
@@ -1582,7 +1572,6 @@
             "duration": 7,
             "minChargingRate": 12.5
           },
-          "transactionId": 7,
           "recurrencyKind": "Weekly",
           "validFrom": "2026-01-02T03:04:05Z",
           "validTo": "2026-01-02T03:04:05Z"
