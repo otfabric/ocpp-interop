@@ -2692,7 +2692,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-953"
@@ -3179,7 +3179,6 @@
                   "limit_L2": 12.5,
                   "limit_L3": 12.5,
                   "numberPhases": 3,
-                  "phaseToUse": 3,
                   "dischargeLimit": 0.0,
                   "dischargeLimit_L2": 0.0,
                   "dischargeLimit_L3": 0.0,
@@ -3358,7 +3357,6 @@
                   "limit_L2": 12.5,
                   "limit_L3": 12.5,
                   "numberPhases": 3,
-                  "phaseToUse": 3,
                   "dischargeLimit": 0.0,
                   "dischargeLimit_L2": 0.0,
                   "dischargeLimit_L3": 0.0,
@@ -4237,7 +4235,6 @@
                 "limit_L2": 12.5,
                 "limit_L3": 12.5,
                 "numberPhases": 3,
-                "phaseToUse": 3,
                 "dischargeLimit": 0.0,
                 "dischargeLimit_L2": 0.0,
                 "dischargeLimit_L3": 0.0,
@@ -4685,7 +4682,6 @@
               "limit_L2": 12.5,
               "limit_L3": 12.5,
               "numberPhases": 3,
-              "phaseToUse": 3,
               "dischargeLimit": 0.0,
               "dischargeLimit_L2": 0.0,
               "dischargeLimit_L3": 0.0,
@@ -4718,7 +4714,6 @@
               "limit_L2": 12.5,
               "limit_L3": 12.5,
               "numberPhases": 3,
-              "phaseToUse": 3,
               "dischargeLimit": 0.0,
               "dischargeLimit_L2": 0.0,
               "dischargeLimit_L3": 0.0,
@@ -4959,7 +4954,6 @@
                     "limit_L2": 12.5,
                     "limit_L3": 12.5,
                     "numberPhases": 3,
-                    "phaseToUse": 3,
                     "dischargeLimit": 0.0,
                     "dischargeLimit_L2": 0.0,
                     "dischargeLimit_L3": 0.0,
@@ -5231,7 +5225,7 @@
           },
           "display": {
             "evse": {
-              "id": 7,
+              "id": 1,
               "connectorId": 1
             },
             "name": "name-863",

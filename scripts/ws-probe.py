@@ -92,6 +92,11 @@ TIMEOUT = 10.0
 SIZE = 128 * 1024
 
 
+# The pause after closing a connection, before the next one of the same
+# identity (see Conn.close).
+CLOSE_PAUSE = 0.3
+
+
 def out(check, ok, detail=""):
     print(json.dumps({"check": check, "ok": ok, "detail": detail[:400]}), flush=True)
 
@@ -225,11 +230,26 @@ class Conn:
                 return "text", data.decode()
 
     def close(self, code=1000):
+        """The closing handshake (RFC 6455 §7.1.2): a Close, the peer's Close
+        or the end of the connection awaited a short while, then the TCP
+        close. A peer that sees only the TCP close may keep the identity as
+        connected for a while (CitrineOS refuses it with 401 meanwhile)."""
         try:
             self.send_frame(0x8, struct.pack("!H", code))
+            deadline = time.monotonic() + 2
+            while True:
+                fin, rsv1, opcode, data = self.recv_frame(deadline)
+                if opcode == 0x8:
+                    break
+        except (OSError, TimeoutError, Closed):
+            pass
+        try:
+            self.sock.close()
         except OSError:
             pass
-        self.sock.close()
+        # The peer forgets the connection after its close (CitrineOS: some
+        # 100 ms later); the next connection of the same identity waits.
+        time.sleep(CLOSE_PAUSE)
 
 
 def parse_extensions(value):
@@ -311,16 +331,27 @@ def refuse_call(conn, text):
 def ping_checks(conn, call_once):
     """The ping/pong and fragmentation checks on an open connection.
     call_once(conn, deadline) sends one CALL and returns its answer."""
+    sent = []
     for name, data in (("ping", b"ocpp-interop"), ("ping-empty", b""), ("ping-125", bytes(range(125)))):
         try:
             conn.send_frame(0x9, data)
             deadline = time.monotonic() + TIMEOUT
+            extra = []
             while True:
                 kind, got = conn.recv(deadline)
+                if kind == "pong" and got != data and got in sent:
+                    # A second Pong to an earlier Ping (CitrineOS answers
+                    # each Ping twice): unsolicited Pongs are allowed
+                    # (RFC 6455 §5.5.3); recorded, not judged.
+                    extra.append(got)
+                    continue
                 if kind == "pong":
                     break
                 if kind == "text":
                     refuse_call(conn, got)
+            sent.append(data)
+            if extra:
+                out(name + "-extra-pong", None, f"{len(extra)} Pong(s) to an earlier Ping before this one's")
             out(name, got == data, "" if got == data else f"Pong data {got[:40].hex()}, want {data[:40].hex()}")
         except (TimeoutError, Closed, OSError) as e:
             out(name, False, f"no Pong: {type(e).__name__} {e}")
@@ -1436,14 +1467,21 @@ def raw_handshake(url, subprotocol, headers, ca=None):
                 return 0
             buf += data
     except (OSError, ssl.SSLError):
-        return 0
-    finally:
         try:
             sock.close()
         except OSError:
             pass
+        return 0
     parts = buf.split(b"\r\n", 1)[0].split()
-    return int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    status = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    if status == 101:
+        Conn(sock, client=True).close()  # the WebSocket closing handshake
+    else:
+        try:
+            sock.close()
+        except OSError:
+            pass
+    return status
 
 
 def basic(user, password, scheme="Basic"):
@@ -1693,10 +1731,13 @@ def handshake_csms(args):
                 out(name, True, detail + " (refused before the upgrade)")
         else:
             out(name, None, detail)
-        try:
-            sock.close()
-        except OSError:
-            pass
+        if status == 101:
+            Conn(sock, client=True, rest=rest).close()  # the closing handshake
+        else:
+            try:
+                sock.close()
+            except OSError:
+                pass
         time.sleep(0.2)
 
     run("valid", req(), "upgrade")

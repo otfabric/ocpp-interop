@@ -217,7 +217,10 @@ SHALL NOT, send a CALL until the previous one is answered or has timed out
 out frees its CALL: the next `call` is sent, and a late answer to the one
 that timed out is not taken for it. The upstream's own response timeout
 should be the `--timeout-ms` of the call where the upstream lets the
-adapter set it; where it cannot, the adapter's `notes` say so.
+adapter set it; where it cannot, the adapter's `notes` say so, and a
+role that keeps a fixed timeout declares it in `callTimeoutSeconds`
+(contract 0.9): the smoke test then waits that long before the CALL that
+follows one that timed out.
 
 A CALLERROR comes back in `callError` as the peer sent it: its code, also
 one the version does not define, its description, also empty or not ASCII,
@@ -706,7 +709,7 @@ from what the image serves. A fixture the image does not have exits 1.
   unless it declares `features.largeMessages` `false`. A CSMS accepts a
   station that reconnects after a close or a lost connection;
   `client run --reconnect` with `client.reconnect`; `server.duplicateIdentity`
-  and `server.duplicateRouting`. Raw WebSocket checks from the host
+  and `server.duplicateRouting`; `callTimeoutSeconds` of a role. Raw WebSocket checks from the host
   (`scripts/ws-probe.py`): ping and pong, control frames between fragments,
   masking, permessage-deflate negotiation. Concurrent `call`s ([`call`](#call));
   CALL ordering and timeouts against a scripted peer (`scripts/ws-probe.py`

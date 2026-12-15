@@ -354,6 +354,16 @@ def spec_errors(fx):
             if kind == "Relative" and any(isinstance(s, dict) and "startSchedule" in s
                                           for s in prof.get("chargingSchedule") or []):
                 errors.append(f"{where}: no startSchedule in a Relative profile (OCPP 2.x Part 2 K01.FR.41)")
+        stack = [payload]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack.extend(d)
+            elif isinstance(d, dict):
+                stack.extend(d.values())
+                if "phaseToUse" in d and d.get("numberPhases", 1) != 1:
+                    errors.append(f"{where}: phaseToUse with numberPhases {d['numberPhases']} "
+                                  f"(\"Used if numberPhases=1\", ChargingSchedulePeriodType)")
         for path, key, value in walk(payload):
             if isinstance(value, dict) and "chargingSchedule" in value and "transactionId" in value:
                 if value.get("chargingProfilePurpose") != "TxProfile":

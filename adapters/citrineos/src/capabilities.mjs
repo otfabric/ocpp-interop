@@ -61,10 +61,13 @@ const COMMON_NOTES = [
   'compression: the CSMS accepts permessage-deflate (CitrineOS\'s ws server, perMessageDeflate); there is no station role.',
   'duplicateIdentity reject-new: CitrineOS refuses (HTTP 401) a second connection for an identity that is connected (its ConnectedStationFilter, run by Authenticator.authenticate at the upgrade, packages/ocpp/src/transport/network-connection/authenticator/connected-station-filter.ts, while its connection cache holds the identity), and the adapter reports it as connection-rejected with reason authentication. The cache entry lives until CitrineOS handles the close of the old connection, or until it expires (3 ping intervals, 180 s; refreshed at each ping): a connection lost without a close holds the identity until CitrineOS\'s keepalive finds it dead (WebsocketNetworkConnection._ping: with the adapter\'s pingInterval of 60 s, a ping 60 s after the last pong, the first one 60 to 120 s after the connection opened, and 60 s to wait for its pong), so a station that re-dials sooner is refused until then. WebsocketNetworkConnection._onConnection also replaces (terminates) an old connection it still holds when a new one passes the filter, which happens only once the cache entry has expired.',
   'largeMessages: CitrineOS\'s ws WebSocketServer sets no maxPayload (websocket-network-connection.ts, _createAndStartWebsocketServer), so ws 8.21.3\'s default of 100 MiB applies.',
-  'call sends through CitrineOS\'s REST message API (/ocpp/<version>/<module>/<action>) with a callback URL; an action without an endpoint is unsupported (exit 5). CitrineOS has one outstanding CALL per station.',
+  'call sends through CitrineOS\'s REST message API (/ocpp/<version>/<module>/<action>) with a callback URL; an action without an endpoint is unsupported (exit 5). CitrineOS has one outstanding CALL per station, and gives it up only after its own timeout, timeouts.maxCallLengthSeconds (20 s by default, packages/types/src/config/types.ts; one setting for every CALL, which the adapter cannot set per call): --timeout-ms ends the call, but the next CALL to that station waits for CitrineOS\'s timeout (callTimeoutSeconds).',
   'With security profile 3 CitrineOS requires the client certificate\'s CommonName to equal the station\'s serial number once a BootNotification has told it one (the identity before that).',
   'The container runs PostgreSQL (PostGIS) and RabbitMQ, which CitrineOS needs, next to it; the server takes several seconds to become ready.',
 ];
+
+// CitrineOS's timeouts.maxCallLengthSeconds, which the adapter leaves at its default.
+export const CALL_TIMEOUT_SECONDS = 20;
 
 export function capabilities() {
   const versions = {};
@@ -73,6 +76,7 @@ export function capabilities() {
       client: { supported: false, sends: [], handles: [] },
       server: {
         supported: true, sends: SERVER[version].sends, handles: SERVER[version].handles, duplicateIdentity: 'reject-new',
+        callTimeoutSeconds: CALL_TIMEOUT_SECONDS,
       },
       features: {
         securityProfiles: [0, 1, 2, 3],

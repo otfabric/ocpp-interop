@@ -125,7 +125,7 @@ def make(schema, root, path, name, given=None, pad=True):
             lo, hi = int(m.group(1)), int(m.group(2))
         # An EVSE and connector of the fixture's station (EVSE 1, connector 1):
         # a peer may refuse an id that it does not know (ReserveNow).
-        v = 1 if name in ("evseId", "connectorId") else 7
+        v = 1 if name in ("evseId", "connectorId") or path.endswith(".evse.id") else 7
         if lo is not None and v < lo:
             v = int(lo)
         if hi is not None and v > hi:
@@ -254,6 +254,15 @@ def spec_fixups(vdir, action, payload, base=None):
     if action == "TriggerMessage" and payload.get("requestedMessage") == "StatusNotification" \
             and isinstance(payload.get("evse"), dict):
         payload["evse"].setdefault("connectorId", 1)  # F06.FR.13
+    for d in dicts(payload):
+        # phaseToUse: "Used if numberPhases=1" (ChargingSchedulePeriodType).
+        # The baselines keep it; a generated numberPhases (7) becomes 1, and a
+        # generated phaseToUse goes where the baseline gives another number.
+        if "phaseToUse" in d and d.get("numberPhases", 1) != 1:
+            if d["numberPhases"] == 7:
+                d["numberPhases"] = 1
+            else:
+                d.pop("phaseToUse")
     if vdir == "v201":  # "Accepts at most one digit fraction"
         for d in dicts(payload):
             for key in ("limit", "minChargingRate"):

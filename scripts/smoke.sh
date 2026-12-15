@@ -1024,6 +1024,7 @@ offline_checks() {
             python3 "${ROOT}/scripts/ws-probe.py" offline-station --url "ws://127.0.0.1:${port}/ocpp/${STATION}" --subprotocol "${sub}" \
                 --boot "$(jq -c '.samples.boot.payload' "${FIXTURE}")" ${oauth[@]+"${oauth[@]}"} >"${out}" 2>&1 & pid=$!
             if wait_conn "${out}" 1; then
+                INFLIGHT_T0=$(ms_now)
                 offline_call "offline (CSMS): the connection is lost with the CALL in flight" "${VDIR}.offline.csms.inflight" \
                     "${out}" "${srv}" inflight-1 15000 --station "${STATION}"
                 log "${CHECK_PREFIX}recorded: offline (CSMS): lost in flight: $(jq -c '{ok, error: .error.code}' <<<"${LAST_CALL}" 2>/dev/null)"
@@ -1037,6 +1038,7 @@ offline_checks() {
                     fi
                 fi
                 if wait_conn "${out}" 2 30; then
+                    settle_call server "${INFLIGHT_T0}"
                     q=$(dt_call "${srv}" now-1 10000 --station "${STATION}")
                     if answered "${q}" now-1; then ok "offline (CSMS): CALLs go to the station's new connection"
                     else verdict "${VDIR}.offline.csms.new-connection" "offline (CSMS): CALLs go to the station's new connection" "${q:0:200}"; fi
@@ -1459,6 +1461,18 @@ dt_call() {
         --payload "$(jq -cn --arg m "${step}" '{vendorId: "OTFabric", messageId: $m}')" 2>/dev/null
 }
 
+# settle_call <role> <ms_now at the CALL>: a role that declares
+# callTimeoutSeconds (its upstream gives up a CALL only after its own fixed
+# timeout, contract 0.9) sends no next CALL before; wait until then.
+settle_call() {
+    local s
+    s=$(jq -r --arg v "${V}" --arg r "$1" '.versions[$v][$r].callTimeoutSeconds // 0' <<<"${caps}" 2>/dev/null)
+    [[ "${s:-0}" -gt 0 ]] || return 0
+    local left=$(( $2 + s * 1000 + 500 - $(ms_now) ))
+    [[ "${left}" -gt 0 ]] && sleep "$(awk -v m="${left}" 'BEGIN { printf "%.1f", m / 1000 }')"
+    return 0
+}
+
 # answered <doc> <step>: the result is the probe's answer to this step.
 answered() { jq -e --arg d "$2-answer" '.ok == true and .response.data == $d' <<<"$1" >/dev/null 2>&1; }
 
@@ -1474,7 +1488,9 @@ ordering_steps() {
     if answered "${a}" hold-1 && answered "${b}" now-1; then ok "${label}: two CALLs at once, each with its own answer"
     else verdict "${VDIR}.ordering.${label// /-}.concurrent" "${label}: two CALLs at once, each with its own answer" "held: ${a:0:200}; second: ${b:0:200}"; fi
     # A CALL never answered times out; the next CALL is sent and answered.
-    a=$(dt_call "${c}" never-1 2000 "$@")
+    local role=server t0; [[ "${label}" == station ]] && role=client
+    t0=$(ms_now); a=$(dt_call "${c}" never-1 2000 "$@")
+    settle_call "${role}" "${t0}"
     b=$(dt_call "${c}" now-2 5000 "$@")
     if jq -e '.error.code == "timeout"' <<<"${a}" >/dev/null 2>&1 && answered "${b}" now-2; then ok "${label}: after a timeout the next CALL is sent and answered"
     else verdict "${VDIR}.ordering.${label// /-}.after-timeout" "${label}: after a timeout the next CALL is sent and answered" "unanswered: ${a:0:200}; next: ${b:0:200}"; fi

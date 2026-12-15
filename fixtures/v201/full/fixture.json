@@ -1061,7 +1061,7 @@
         "cableMaxCurrent": 7,
         "reservationId": 7,
         "evse": {
-          "id": 7,
+          "id": 1,
           "connectorId": 1
         },
         "idToken": {
@@ -1120,7 +1120,7 @@
         "cableMaxCurrent": 7,
         "reservationId": 7,
         "evse": {
-          "id": 7,
+          "id": 1,
           "connectorId": 1
         },
         "idToken": {
@@ -1328,7 +1328,7 @@
         "cableMaxCurrent": 7,
         "reservationId": 7,
         "evse": {
-          "id": 7,
+          "id": 1,
           "connectorId": 1
         },
         "idToken": {
@@ -1404,7 +1404,7 @@
         "cableMaxCurrent": 7,
         "reservationId": 7,
         "evse": {
-          "id": 7,
+          "id": 1,
           "connectorId": 1
         },
         "idToken": {
@@ -1584,7 +1584,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-903xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -1630,7 +1630,7 @@
             "component": {
               "name": "ChargingStation",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-9xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -1982,7 +1982,7 @@
                 {
                   "startPeriod": 7,
                   "limit": 12.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 }
               ],
@@ -2058,7 +2058,7 @@
                 {
                   "startPeriod": 0,
                   "limit": 16.0,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
@@ -2154,7 +2154,7 @@
                 {
                   "startPeriod": 7,
                   "limit": 12.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 }
               ],
@@ -2206,7 +2206,7 @@
             "component": {
               "name": "ocppcommctrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-262xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -2221,7 +2221,7 @@
             "component": {
               "name": "ChargingStation",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-262"
@@ -2236,7 +2236,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-262"
@@ -2251,7 +2251,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-262"
@@ -2289,7 +2289,7 @@
             "component": {
               "name": "ChargingStation",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-440xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -2305,7 +2305,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-440"
@@ -2321,7 +2321,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-440"
@@ -2369,7 +2369,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-22xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -2392,7 +2392,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-23xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -2421,7 +2421,7 @@
       "payload": {
         "requestedMessage": "Heartbeat",
         "evse": {
-          "id": 7,
+          "id": 1,
           "connectorId": 1
         }
       }
@@ -2445,7 +2445,7 @@
                 {
                   "startPeriod": 0,
                   "limit": 11000.0,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 }
               ],
@@ -2538,13 +2538,13 @@
                 {
                   "startPeriod": 0,
                   "limit": 11000.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
                   "startPeriod": 60,
                   "limit": 0.0,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
@@ -2556,31 +2556,30 @@
                 {
                   "startPeriod": 180,
                   "limit": 10970.5,
-                  "numberPhases": 3,
-                  "phaseToUse": 3
+                  "numberPhases": 3
                 },
                 {
                   "startPeriod": 240,
                   "limit": 10960.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
                   "startPeriod": 300,
                   "limit": 10950.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
                   "startPeriod": 360,
                   "limit": 10940.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
                   "startPeriod": 420,
                   "limit": 10930.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
@@ -6704,13 +6703,13 @@
                 {
                   "startPeriod": 0,
                   "limit": 32.0,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
                   "startPeriod": 28800,
                   "limit": 0.0,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 },
                 {
@@ -6772,7 +6771,7 @@
                 {
                   "startPeriod": 0,
                   "limit": 16.0,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 }
               ],
@@ -6940,7 +6939,7 @@
               {
                 "startPeriod": 0,
                 "limit": 7360.0,
-                "numberPhases": 7,
+                "numberPhases": 1,
                 "phaseToUse": 3
               }
             ],
@@ -7004,7 +7003,7 @@
             },
             "display": {
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "name": "name-81xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -7060,13 +7059,13 @@
             {
               "startPeriod": 0,
               "limit": 11000.0,
-              "numberPhases": 7,
+              "numberPhases": 1,
               "phaseToUse": 3
             },
             {
               "startPeriod": 3600,
               "limit": 7360.0,
-              "numberPhases": 7,
+              "numberPhases": 1,
               "phaseToUse": 3
             }
           ],
@@ -7170,7 +7169,7 @@
                   {
                     "startPeriod": 0,
                     "limit": 11000.0,
-                    "numberPhases": 7,
+                    "numberPhases": 1,
                     "phaseToUse": 3
                   }
                 ],
@@ -7234,7 +7233,7 @@
                   {
                     "startPeriod": 0,
                     "limit": 16.0,
-                    "numberPhases": 7,
+                    "numberPhases": 1,
                     "phaseToUse": 3
                   }
                 ],
@@ -7581,7 +7580,7 @@
           {
             "component": {
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "name": "name-813xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
@@ -7608,7 +7607,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-788xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
@@ -7698,7 +7697,7 @@
       "payload": {
         "operationalStatus": "Operative",
         "evse": {
-          "id": 7,
+          "id": 1,
           "connectorId": 1
         }
       }
@@ -7993,7 +7992,7 @@
           },
           "display": {
             "evse": {
-              "id": 7,
+              "id": 1,
               "connectorId": 1
             },
             "name": "name-912xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",

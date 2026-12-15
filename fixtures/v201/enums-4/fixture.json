@@ -1290,7 +1290,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-903"
@@ -1391,7 +1391,7 @@
                 {
                   "startPeriod": 7,
                   "limit": 12.5,
-                  "numberPhases": 7,
+                  "numberPhases": 1,
                   "phaseToUse": 3
                 }
               ],
@@ -1666,7 +1666,7 @@
           },
           "display": {
             "evse": {
-              "id": 7,
+              "id": 1,
               "connectorId": 1
             },
             "name": "name-912",

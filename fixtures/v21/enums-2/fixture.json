@@ -2708,7 +2708,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-953"
@@ -2755,7 +2755,7 @@
             "component": {
               "name": "ChargingStation",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-800"
@@ -3289,7 +3289,6 @@
                   "limit_L2": 12.5,
                   "limit_L3": 12.5,
                   "numberPhases": 3,
-                  "phaseToUse": 3,
                   "dischargeLimit": 0.0,
                   "dischargeLimit_L2": 0.0,
                   "dischargeLimit_L3": 0.0,
@@ -3456,7 +3455,7 @@
             "component": {
               "name": "ocppcommctrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-64"
@@ -3471,7 +3470,7 @@
             "component": {
               "name": "ChargingStation",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-64"
@@ -3486,7 +3485,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-64"
@@ -3501,7 +3500,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-64"
@@ -3539,7 +3538,7 @@
             "component": {
               "name": "ChargingStation",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-439"
@@ -3555,7 +3554,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-439"
@@ -3571,7 +3570,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-439"
@@ -3631,7 +3630,6 @@
                   "limit_L2": 12.5,
                   "limit_L3": 12.5,
                   "numberPhases": 3,
-                  "phaseToUse": 3,
                   "dischargeLimit": 0.0,
                   "dischargeLimit_L2": 0.0,
                   "dischargeLimit_L3": 0.0,
@@ -4596,7 +4594,6 @@
                 "limit_L2": 12.5,
                 "limit_L3": 12.5,
                 "numberPhases": 3,
-                "phaseToUse": 3,
                 "dischargeLimit": 0.0,
                 "dischargeLimit_L2": 0.0,
                 "dischargeLimit_L3": 0.0,
@@ -4776,7 +4773,7 @@
             },
             "display": {
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "name": "name-992",
@@ -5082,7 +5079,6 @@
               "limit_L2": 12.5,
               "limit_L3": 12.5,
               "numberPhases": 3,
-              "phaseToUse": 3,
               "dischargeLimit": 0.0,
               "dischargeLimit_L2": 0.0,
               "dischargeLimit_L3": 0.0,
@@ -5115,7 +5111,6 @@
               "limit_L2": 12.5,
               "limit_L3": 12.5,
               "numberPhases": 3,
-              "phaseToUse": 3,
               "dischargeLimit": 0.0,
               "dischargeLimit_L2": 0.0,
               "dischargeLimit_L3": 0.0,
@@ -5356,7 +5351,6 @@
                     "limit_L2": 12.5,
                     "limit_L3": 12.5,
                     "numberPhases": 3,
-                    "phaseToUse": 3,
                     "dischargeLimit": 0.0,
                     "dischargeLimit_L2": 0.0,
                     "dischargeLimit_L3": 0.0,
@@ -5736,7 +5730,7 @@
           {
             "component": {
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "name": "name-713",
@@ -5763,7 +5757,7 @@
             "component": {
               "name": "OCPPCommCtrlr",
               "evse": {
-                "id": 7,
+                "id": 1,
                 "connectorId": 1
               },
               "instance": "instance-903"
@@ -5904,7 +5898,7 @@
           },
           "display": {
             "evse": {
-              "id": 7,
+              "id": 1,
               "connectorId": 1
             },
             "name": "name-863",

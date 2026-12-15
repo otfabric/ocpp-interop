@@ -53,6 +53,10 @@
           "enum": ["newest", "oldest"],
           "description": "Contract 0.9, server with duplicateIdentity allow-both: the connection the CSMS sends its CALLs on"
         },
+        "callTimeoutSeconds": {
+          "type": "integer", "minimum": 1,
+          "description": "Contract 0.9: the upstream gives up a CALL it sent only after this many seconds, whatever the --timeout-ms of call (the adapter cannot set it per CALL), and sends no other CALL on that connection before (Part 4 §4.1.1). The smoke test waits for it before the CALL after a timeout. Absent: the upstream's timeout is the --timeout-ms of the call"
+        },
         "reconnect": {
           "type": "boolean",
           "description": "Contract 0.9, client: client run --reconnect re-dials, with the upstream's own reconnection, after its connection is lost. Absent or false: not tested"

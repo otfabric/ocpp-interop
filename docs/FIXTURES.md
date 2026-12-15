@@ -368,6 +368,7 @@ and [scripts/validate-fixtures.py](../scripts/validate-fixtures.py)
 | 2.x | `transactionId` only on a TxProfile, and never in the profile of RequestStartTransaction | ChargingProfileType in Part 2; Part 2 F01.FR.11 |
 | 2.x | a ClearChargingProfile does not name the purpose ChargingStationExternalConstraints (or, in 2.1, LocalGeneration) | Part 2 K10.FR.06 |
 | 2.x | the profile of RequestStartTransaction is a TxProfile | Part 2 F01.FR.09 |
+| 2.x | a schedule period with `phaseToUse` has `numberPhases` 1 | ChargingSchedulePeriodType.phaseToUse, "Used if numberPhases=1" |
 | 2.x | a SetChargingProfile does not set the purpose ChargingStationExternalConstraints | Part 2 K01.FR.22 |
 | 2.x | a TxProfile of SetChargingProfile has an `evseId` > 0 and the `transactionId` | Part 2 K01.FR.16, K01.FR.03 |
 | 2.x | a ChargingStationMaxProfile is not Relative, and a Relative profile has no `startSchedule` | Part 2 K01.FR.38, K01.FR.41 |
@@ -386,7 +387,7 @@ keep the one the baseline sample gives. A StatusNotification trigger with
 an EVSE but no connector is left out of 2.x rather than given a connector
 that changes what it tests; `triggerStatusConnector` covers a connector.
 
-A fourth choice: the generators give an `evseId` or `connectorId` they add the value 1,
+A fourth choice: the generators give an `evseId`, `connectorId` or EVSE `id` they add the value 1,
 an EVSE and connector of the fixture's station: the schemas allow any, but a
 peer may refuse one its station does not have (ReserveNow). A reported
 TxProfile with its `transactionId` has a baseline sample of its own
