@@ -366,7 +366,11 @@ and [scripts/validate-fixtures.py](../scripts/validate-fixtures.py)
 | 2.x | integers within a range the description gives ("Values: -3..3" of `amountMultiplier`) | the descriptions in the schemas |
 | 2.x | fields the schemas describe as Base64 (`signature`, `publicKey`, `signedMeterData`, `exiRequest`, `exiResponse`, `ocspResult`, in 2.1 `digestValue`, `priceScheduleSignature`) are Base64 | the descriptions in the schemas |
 
-Two choices are ours, not the specification's. K10.FR.02 and K09.FR.03
+Three choices are ours, not the specification's. An `idToken` is empty
+only of type NoAuthorization, which IdTokenType says is "left empty": the
+schema allows an empty token of any type, but a generated variant of
+another type gets a token, so that no peer is judged on a reading the text
+does not settle. K10.FR.02 and K09.FR.03
 say "either ... or" and can be read as exclusive or not: a sample sends one
 of the two, valid under either reading, and the full and enums generators
 keep the one the baseline sample gives. A StatusNotification trigger with

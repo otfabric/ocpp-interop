@@ -185,6 +185,11 @@ def spec_fixups(vdir, action, payload, base=None):
                 else:
                     prof.pop("transactionId", None)  # 1.6 §7.8: only for a TxProfile
         return payload
+    for d in dicts(payload):
+        # An idToken is "left empty" only of type NoAuthorization (IdTokenType,
+        # Part 2); the schema allows "" for every type, a peer may refuse it.
+        if d.get("idToken") == "" and d.get("type") not in (None, "NoAuthorization"):
+            d["idToken"] = "OTF0001"
     if action == "ClearChargingProfile":  # K10.FR.02: the id or criteria
         if "chargingProfileId" in payload and "chargingProfileCriteria" in payload:
             payload.pop("chargingProfileCriteria" if "chargingProfileId" in base else "chargingProfileId")

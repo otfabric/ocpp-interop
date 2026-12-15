@@ -1467,7 +1467,7 @@
       "payload": {
         "remoteStartId": 0,
         "idToken": {
-          "idToken": "",
+          "idToken": "OTF0001",
           "type": "Central",
           "additionalInfo": [
             {
