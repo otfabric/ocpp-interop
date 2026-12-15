@@ -41,6 +41,27 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ---
 
+## v0.11.0
+
+**Date:** 2026-12-15
+**Previous release:** v0.10.4
+
+### Changed
+
+- **Upstreams:** EVerest everest-core 2026.10.1, The Mobility House ocpp 2.2.0, ocpp-kit 0.9.0, seanlee0923/ocpp v0.9.1; base images debian:trixie-slim and rust:1.99.1-slim-trixie at their current digests.
+- **Engineering policy:** otfabric/engineering policy 1.11.
+- **Container contract 0.9:** concurrent `call`s, timeouts and late answers; `client run --reconnect` (`client.reconnect`); `server.duplicateIdentity`; `largeMessages`; a CALLERROR passes through `call` as the peer sent it; a lost or offline CALL is reported within `--timeout-ms` (docs/CONTAINER_CONTRACT.md).
+- **TLS cipher suites:** the adapters that build their own TLS server (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime) offer the two TLS_RSA AES-GCM suites that OCPP 2.x requires of a CSMS (A00.FR.318), which their platforms leave out by default.
+- `mobilityhouse` CSMS: two `Authorization` headers are refused with HTTP 401 and `connection-rejected` (was HTTP 500 with no event).
+
+### Added
+
+- **Fixtures:** `full` (every optional field of the OCA schemas) and `enums-*` (every value of every enumeration) for 1.6, 2.0.1 and 2.1; edge samples in the baseline for identities, message sizes, security events, authorization and local lists, transactions and meter values, smart charging, firmware and diagnostics, reservations and availability, boot and heartbeat, DataTransfer and TriggerMessage, remote start and stop, reset and configuration, certificate management and ISO 15118, 2.1 bidirectional and DER control; the special-character station's password is 16 characters, the profile 2 minimum (docs/FIXTURES.md).
+- **Smoke and interop checks** (COVERAGE.md lists what is judged and what only recorded): CALL ordering and timeouts; offline and retry; error handling and malformed frames; HTTP Basic authentication; the WebSocket opening handshake and subprotocol selection; framing and the close handshake; TLS versions, cipher suites per role and certificate type, certificate rotation and CA rollover, recorded security events; compression and ping/pong edges; message sizes up to 128 KiB; duplicate identities per declared policy (robustness); local controller sizes, crossing CALLs, identities and routing.
+- **Known upstream defects** with evidence in tests/known-bugs.tsv, among them The Mobility House ocpp answering an unknown action NotSupported and dropping corrupt CALLs without a CALLERROR.
+
+---
+
 ## v0.10.4
 
 **Date:** 2026-12-05
