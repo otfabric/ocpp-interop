@@ -138,6 +138,18 @@ final class Tls {
   /** The server end: server.crt and server.key, TLS 1.2 or later; profile 3 requires a client
    * certificate that verifies against ca.crt. */
   static Server server(Path dir, int profile) throws Main.UsageException {
+    // OCPP 2.0.1 and 2.1 require a CSMS to support TLS_RSA_WITH_AES_128_GCM_SHA256
+    // and TLS_RSA_WITH_AES_256_GCM_SHA384 (A00.FR.318). JDK 24 and later disable
+    // every TLS_RSA_* suite in jdk.tls.disabledAlgorithms; this is the JDK 25
+    // default with those two allowed again and the other TLS_RSA suites (CBC)
+    // still disabled. It is read when the first TLS context is made, so it is
+    // set before.
+    java.security.Security.setProperty("jdk.tls.disabledAlgorithms",
+        "SSLv3, TLSv1, TLSv1.1, DTLSv1.0, RC4, DES, MD5withRSA, DH keySize < 1024, EC keySize < 224, "
+            + "3DES_EDE_CBC, anon, NULL, ECDH, TLS_RSA_WITH_AES_128_CBC_SHA, TLS_RSA_WITH_AES_256_CBC_SHA, "
+            + "TLS_RSA_WITH_AES_128_CBC_SHA256, TLS_RSA_WITH_AES_256_CBC_SHA256, "
+            + "rsa_pkcs1_sha1 usage HandshakeSignature, ecdsa_sha1 usage HandshakeSignature, "
+            + "dsa_sha1 usage HandshakeSignature");
     try {
       SSLContext context = SSLContext.getInstance("TLS");
       context.init(keys(dir, "server.crt", "server.key").getKeyManagers(),

@@ -74,6 +74,26 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
   library gives the message id of a CALL neither to its handler nor to the
   caller: `messageIds` is `false` and `messageId` is `null`.
 
+## Identities, reconnection and message sizes (contract 0.9)
+
+- **Duplicate identities: `reject-new`.** `csms.Server.reserveIdentity`
+  ([csms/server.go](https://github.com/seanlee0923/ocpp/blob/b0c81e2e7191e157f163e5f0790083bfc2b2a65d/csms/server.go#L599-L640))
+  refuses a connection under an identity that has one open with HTTP 409
+  when `csms.Config.OnDuplicateSession` is not set (`RejectNewSession`),
+  and the adapter does not set it. Authentication runs before, so a wrong
+  password gets 401. The adapter writes no `connection-rejected` for a 409:
+  no reason of the contract names it.
+- **Reconnect.** `client run --reconnect` sets
+  `station.Config.ReconnectPolicy` to `&station.ReconnectPolicy{}`, whose
+  defaults
+  ([station/station.go](https://github.com/seanlee0923/ocpp/blob/b0c81e2e7191e157f163e5f0790083bfc2b2a65d/station/station.go#L110-L176))
+  wait 1 s plus 0 to 1 s before a re-dial, doubling per further failed
+  attempt up to 60 s. Each connection reports `connection-opened` and
+  `connection-closed`; `call` uses the current one. Without the flag the
+  policy stays nil and `Run` returns when the connection drops.
+- **Large messages.** `csms.Config.ReadLimit` and `station.Config.ReadLimit`
+  default to 1 MiB, in both roles.
+
 ## What it cannot do
 
 - **Compression**: neither role negotiates permessage-deflate;

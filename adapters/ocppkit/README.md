@@ -55,11 +55,26 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-ocppkit:dev
   `VersionNotOffered` `subprotocol`; a refusal before the identity check,
   a TLS or I/O failure, a timeout, a full CSMS or a duplicate has no
   event); `call` uses `CsmsHandle::session` and the session's `Handle`.
+  A second connection under an open identity replaces the first
+  (`server.duplicateIdentity` `replace`, contract 0.9):
+  `supersede_existing(true)`, ocpp-kit's default, drains and closes the old
+  session (`SessionEvent::Superseded`), and a session that ends removes its
+  registry entry only while it is still its own (`Session::id`). The
+  adapter counts open connections per identity, so the old one's
+  `connection-closed` does not hide the new one's.
 - **`client`**: `transport::Station` with one connection attempt
   (`reconnect(false)`), `SecurityProfile`, `BasicAuthPassword` and
-  `ClientTls`. `Event::Connected` says whether permessage-deflate was
+  `ClientTls`. `client run --reconnect` (contract 0.9) turns on ocpp-kit's
+  own reconnection (`reconnect(true)`, Part 4 §5.4) with a `Backoff` of
+  10 s minimum, 5 s random range and no doubling (a retry every 10 to
+  15 s); each connection reports `connection-opened` and
+  `-closed`, and `call` keeps working on the same `Handle`. The first
+  connection attempt is still the only one. `Event::Connected` says whether permessage-deflate was
   negotiated, `Event::ConnectFailed` and `Handle::ended` why a connection
   failed. `call` and `client <Action>` use the station's `Handle`.
+- **Message sizes**: both roles receive messages of up to 1 MiB
+  (`max_message_size_bytes`, `DecodeOptions::max_payload_size`; ocpp-kit's
+  default, set explicitly), so `features.largeMessages` holds.
 - **Engine**: no automatic Heartbeat (`HeartbeatPolicy::Manual`); every CALL
   of the station is sent as triggered (`CallOptions::triggered`), so that the
   boot state machine never holds back what a test sends; the CSMS boot gate

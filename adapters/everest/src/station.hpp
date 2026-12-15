@@ -20,6 +20,9 @@ struct Settings {
     std::string password;
     std::int64_t connect_timeout_ms = 5000;
     bool emit = false; // write events (client run)
+    // client run --reconnect (contract 0.9): libocpp's websocket re-dials by
+    // itself, with its back-off, after the connection is lost.
+    bool reconnect = false;
 };
 
 class Connection {
@@ -31,7 +34,10 @@ public:
     virtual Result execute(const std::string& action, const json& payload, std::int64_t timeout_ms) = 0;
     // The negotiated subprotocol, null when libocpp does not know it.
     virtual ojson subprotocol() const = 0;
+    // Whether the connection is closed: with reconnect, the current one.
     virtual bool closed() const = 0;
+    // How many times the connection opened (reconnect: one per connection).
+    virtual std::uint64_t connections() const = 0;
     // Waits until the connection closes or `ms` pass; true when it closed.
     virtual bool wait_closed(std::int64_t ms) = 0;
     virtual void close() = 0;

@@ -57,6 +57,23 @@ func keyPair(dir, certName, keyName string) (tls.Certificate, error) {
 	return pair, nil
 }
 
+// cipherSuites are the TLS 1.2 suites the server offers: those OCPP 2.0.1
+// and 2.1 require of a CSMS (A00.FR.318: both ECDHE-ECDSA AES-GCM suites and
+// both TLS_RSA AES-GCM suites) and the ECDHE-RSA AES-GCM suites the OCA
+// Security Operations Guide recommends. Go leaves the TLS_RSA suites out of
+// its default list since Go 1.22, so they are named here; TLS 1.3 suites
+// are not configurable and stay as they are.
+func cipherSuites() []uint16 {
+	return []uint16{
+		tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+		tls.TLS_RSA_WITH_AES_128_GCM_SHA256,
+		tls.TLS_RSA_WITH_AES_256_GCM_SHA384,
+	}
+}
+
 // serverTLS is the server's configuration: TLS 1.2 or later with server.crt
 // and server.key; profile 3 requires a client certificate that verifies
 // against ca.crt.
@@ -65,7 +82,7 @@ func serverTLS(dir string, profile int) (*tls.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	config := &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}}
+	config := &tls.Config{MinVersion: tls.VersionTLS12, CipherSuites: cipherSuites(), Certificates: []tls.Certificate{pair}}
 	if profile == 3 {
 		pool, err := caPool(dir)
 		if err != nil {

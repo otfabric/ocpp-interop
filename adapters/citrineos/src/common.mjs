@@ -6,7 +6,7 @@ import fs from 'node:fs';
 
 export const ADAPTER = 'citrineos';
 export const SCHEMA_VERSION = '1.0';
-export const CONTRACT_VERSION = '0.6';
+export const CONTRACT_VERSION = '0.9';
 export const READY_FILE = '/run/ocpp-interop/ready';
 export const CONTROL_SOCKET = '/run/ocpp-interop/control.sock';
 export const FIXTURE_ROOT = '/fixtures';
@@ -36,7 +36,7 @@ export const unsupported = (message) => new ExitError(5, `unsupported: ${message
 export const fixtureError = (message) => new ExitError(4, `invalid fixture: ${message}`);
 
 // The flags without a value (docs/CONTAINER_CONTRACT.md, Commands).
-const SWITCHES = new Set(['compression']);
+const SWITCHES = new Set(['compression', 'reconnect']);
 
 // parseFlags: `--name value` pairs and the positional arguments, refusing
 // unknown flags and flags given twice.

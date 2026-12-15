@@ -100,6 +100,24 @@ not run its station with it. `ws.Client` does not expose whether compression
 was negotiated: the station's `connection-opened` has `compression` `null`
 with `--compression` (`false` without); the server's is always `false`.
 
+## Identities, reconnection and message sizes (contract 0.9)
+
+- **Duplicate identities: `reject-new`.** ocpp-go's `ws.Server.wsHandler`
+  ([ws/websocket.go](https://github.com/lorenzodonini/ocpp-go/blob/a1eec917af884db0585752f909a61893aa667480/ws/websocket.go#L550-L561))
+  upgrades a connection whose identity already has an open one and closes
+  it at once with 1008; the open one keeps serving. The adapter keys its
+  sessions by connection, so the close of an old connection never removes a
+  newer one under the same identity.
+- **Reconnect.** ocpp-go's `ws.Client` re-dials by itself after a lost
+  connection (`Client.handleReconnection`): it waits 10 s plus 0 to 15 s,
+  and after each of the first 4 failed attempts doubles the wait and adds 0
+  to 15 s. `client run --reconnect` keeps the process, reports each
+  connection's `connection-opened` and `connection-closed`, and `call` uses
+  the current connection. A connection lost without a close is noticed when
+  no pong arrives within ocpp-go's `PongWait` (60 s, pings every 54 s).
+- **Large messages.** ocpp-go never calls gorilla/websocket's
+  `SetReadLimit`, so both roles read messages of any size.
+
 ## Actions
 
 ocpp-go v0.19.0 has a feature, with request and response types, for every
@@ -128,8 +146,8 @@ These are listed in the `notes` of the capabilities and in
   check that the server accepted it. The server does not see the close code
   of a connection; the station sees it only for a connection the CSMS
   closes.
-- After a lost connection the station would reconnect by itself; the
-  contract's `client run` reports the loss and exits 1 instead.
+- After a lost connection the station reconnects by itself. `client run`
+  reports the loss and exits 1, unless `--reconnect` is given (below).
 - No compression at the CSMS (above).
 
 ## Known upstream defects

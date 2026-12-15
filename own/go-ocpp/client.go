@@ -26,7 +26,7 @@ func commandClient(args []string) error {
 	known := []string{"version", "url", "station", "fixture", "security-profile", "tls-dir", "compression",
 		"connect-timeout-ms", "timeout-ms"}
 	if run {
-		known = append(known, "hold-ms", "ready-file", "control-socket")
+		known = append(known, "hold-ms", "ready-file", "control-socket", "reconnect")
 	} else {
 		known = append(known, "payload")
 	}
@@ -115,6 +115,7 @@ func commandClient(args []string) error {
 	}
 	connectTimeout := time.Duration(connectTimeoutMs) * time.Millisecond
 	if run {
+		opts.reconnect = f.has("reconnect")
 		return exitCode(clientRun(version, fullURL, station, fx, opts, connectTimeout, holdMs,
 			f.get("ready-file", readyFile), f.get("control-socket", controlSocket)))
 	}
@@ -127,7 +128,7 @@ func commandClient(args []string) error {
 		doc = resultDoc{version: version, operation: action, request: payload, errCode: "connect-failed",
 			errMsg: fmt.Sprintf("%s: %v", fullURL, err)}
 	} else {
-		doc = e.execute(station, action, payload, timeoutMs, conn.client, conn.closed)
+		doc = e.execute(station, action, payload, timeoutMs, conn.client, conn.current())
 		conn.client.Close()
 	}
 	doc.elapsedMs = time.Since(started).Milliseconds()
@@ -141,16 +142,29 @@ type refuseCaller struct{}
 
 func (refuseCaller) Call(context.Context, string, any, any) error { return ocpp.ErrNotConnected }
 
-// stationConn is an open connection of a station.
+// stationConn is a station's connection. With --reconnect go-ocpp redials
+// after a lost connection (client.WithReconnect), and closed is replaced for
+// each new connection.
 type stationConn struct {
 	client *client.Client
-	closed chan struct{}
-	once   sync.Once
 	mu     sync.Mutex
-	err    error // why the connection was lost; nil after a local Close
+	closed chan struct{} // the current connection is gone
+	err    error         // why it was lost; nil after a local Close
 	// compression: whether the handshake negotiated permessage-deflate
 	// (go-ocpp's ConnInfo.Compression, from OnConnect).
 	compression bool
+	// With client run --reconnect: called, outside mu, for each connection
+	// that closes and each further one that opens. go-ocpp reports them in
+	// order, one at a time.
+	onClosed func(err error)
+	onOpened func(compression bool)
+}
+
+// current is the closed channel of the current connection.
+func (c *stationConn) current() chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
 }
 
 // connectOptions are the transport settings of a station.
@@ -158,7 +172,19 @@ type connectOptions struct {
 	profile     int
 	tls         *tls.Config // profiles 2 and 3
 	compression bool        // offer permessage-deflate
+	reconnect   bool        // client run --reconnect
 }
+
+// maxMessageSize is the largest message go-ocpp accepts, in both roles
+// (WithMaxMessageSize; go-ocpp's default is 64 KiB): the contract sends
+// messages of 128 KiB.
+const maxMessageSize = 1 << 20
+
+// reconnectPing is the WebSocket ping interval of client run --reconnect
+// (client.WithPingInterval; go-ocpp's default is none): without pings a
+// connection whose packets are dropped is not found lost until a CALL times
+// out.
+const reconnectPing = 10 * time.Second
 
 // connectStation connects with go-ocpp; the error says why it could not.
 func connectStation(url, station string, e *endpoint, opts connectOptions, connectTimeout time.Duration) (*stationConn, error) {
@@ -173,15 +199,34 @@ func connectStation(url, station string, e *endpoint, opts connectOptions, conne
 	m := &metrics{t: e.tracker, connected: func(info ocpp.ConnInfo) {
 		conn.mu.Lock()
 		conn.compression = info.Compression
+		var notify func(bool)
+		select {
+		case <-conn.closed:
+			// A connection after a lost one (--reconnect).
+			conn.closed, conn.err = make(chan struct{}), nil
+			notify = conn.onOpened
+		default:
+		}
 		conn.mu.Unlock()
 		reportOnce.Do(func() { close(reported) })
+		if notify != nil {
+			notify(info.Compression)
+		}
 	}, disconnected: func(_ ocpp.ConnInfo, err error) {
-		conn.once.Do(func() {
-			conn.mu.Lock()
-			conn.err = err
+		conn.mu.Lock()
+		select {
+		case <-conn.closed:
 			conn.mu.Unlock()
-			close(conn.closed)
-		})
+			return
+		default:
+		}
+		conn.err = err
+		close(conn.closed)
+		notify := conn.onClosed
+		conn.mu.Unlock()
+		if notify != nil {
+			notify(err)
+		}
 	}}
 	options := []client.Option{
 		client.WithHandler(vi.version, e.dispatcher()),
@@ -192,6 +237,12 @@ func connectStation(url, station string, e *endpoint, opts connectOptions, conne
 		client.WithCallInterceptor(e.tracker.intercept),
 		client.WithMetrics(m),
 		client.WithLogger(logger()),
+		client.WithMaxMessageSize(maxMessageSize),
+	}
+	if opts.reconnect {
+		// go-ocpp's own redial, with its default back-off.
+		options = append(options, client.WithReconnect(client.DefaultReconnect()),
+			client.WithPingInterval(reconnectPing))
 	}
 	if opts.tls != nil {
 		options = append(options, client.WithTLS(opts.tls))
@@ -245,10 +296,32 @@ func clientRun(version, fullURL, station string, fx *fixture, opts connectOption
 	conn.mu.Unlock()
 	event("connection-opened", station, "subprotocol", conn.client.Version().Subprotocol(), "remote", fullURL,
 		"compression", compression)
-	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
-		timeoutMs int64) resultDoc {
+	if opts.reconnect {
+		// go-ocpp keeps redialling; each connection reports its open and its
+		// close.
+		conn.mu.Lock()
+		conn.onClosed = func(err error) {
+			code, reason := closeOf(err)
+			event("connection-closed", station, "code", code, "reason", reason)
+		}
+		conn.onOpened = func(compression bool) {
+			event("connection-opened", station, "subprotocol", conn.client.Version().Subprotocol(), "remote", fullURL,
+				"compression", compression)
+		}
 		select {
 		case <-conn.closed:
+			// Closed before the handler was set.
+			code, reason := closeOf(conn.err)
+			event("connection-closed", station, "code", code, "reason", reason)
+		default:
+		}
+		conn.mu.Unlock()
+	}
+	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
+		timeoutMs int64) resultDoc {
+		closed := conn.current()
+		select {
+		case <-closed:
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: "the connection is closed"}
 		default:
@@ -257,7 +330,7 @@ func clientRun(version, fullURL, station string, fx *fixture, opts connectOption
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: fmt.Sprintf("no open connection for station %q", *wanted)}
 		}
-		return e.execute(station, action, payload, timeoutMs, conn.client, conn.closed)
+		return e.execute(station, action, payload, timeoutMs, conn.client, closed)
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "client: cannot open the control socket %s: %v\n", controlPath, err)
@@ -274,15 +347,34 @@ func clientRun(version, fullURL, station string, fx *fixture, opts connectOption
 	if holdMs > 0 {
 		hold = time.After(time.Duration(holdMs) * time.Millisecond)
 	}
+	var lostC <-chan struct{}
+	if !opts.reconnect {
+		lostC = conn.current()
+	}
 	lost := false
 	select {
 	case <-signals:
 	case <-hold:
-	case <-conn.closed:
+	case <-lostC:
 		lost = true
 	}
 	_ = os.Remove(ready)
 	control.Close()
+	if opts.reconnect {
+		conn.mu.Lock()
+		conn.onClosed, conn.onOpened = nil, nil
+		closed := conn.closed
+		conn.mu.Unlock()
+		select {
+		case <-closed:
+			// Its close is reported; go-ocpp may be waiting to redial,
+			// which Close ends.
+			conn.client.Close()
+			event("stopped", "")
+			return 0
+		default:
+		}
+	}
 	if lost {
 		conn.mu.Lock()
 		code, reason := closeOf(conn.err)

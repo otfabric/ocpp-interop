@@ -80,6 +80,24 @@ in constant time) or a client certificate of another identity (HTTP 401). TLS (p
 with the files of `--tls-dir`. `OCPP_INTEROP_LOG_LEVEL` (`debug`, `info`,
 `warn`, `error`) passes go-ocpp's `slog` logging to stderr.
 
+### Identities, reconnection and message sizes (contract 0.9)
+
+- **Duplicate identities: `replace`.** The adapter keeps go-ocpp's default
+  replace policy (`server.ReplaceExisting`; it does not call
+  `server.WithReplacePolicy`): `Server.ServeHTTP` closes the older session
+  with 1008 "replaced by a new connection" (`server.ErrReplaced`), and
+  `call` goes to the new one.
+- **Reconnect.** `client run --reconnect` adds
+  `client.WithReconnect(client.DefaultReconnect())`: after a lost connection
+  go-ocpp redials, the first attempt after 5 s plus 0 to 10 s, each further
+  one after twice the wait (at most 5 doublings) plus 0 to 10 s. It also
+  sets `client.WithPingInterval` to 10 s (go-ocpp's default is no pings), so
+  that a connection whose packets are dropped is found lost. Each
+  connection reports `connection-opened` and `connection-closed`; `call`
+  uses the current one.
+- **Large messages.** `client.WithMaxMessageSize` and
+  `server.WithMaxMessageSize` are 1 MiB (go-ocpp's default is 64 KiB).
+
 ## Why it is apart from the other adapters
 
 `REQUIREMENTS.md` R1: nothing under `adapters/`, `scripts/`, `tests/` or the

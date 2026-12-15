@@ -86,6 +86,27 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-cbsigma:dev
   CALLRESULT with a CALLRESULTERROR; the self-tests give the
   `callresulterror` fixture to one end at a time.
 
+### Identities, reconnection and message sizes (contract 0.9)
+
+- **Duplicate identities: `replace`.** `csms.Server.ServeHTTP`
+  ([csms/csms.go](https://github.com/cB-Sigma/ocpp/blob/5af4302fb9830c4dfbb6fea048ff62a6c3bbbb2d/csms/csms.go#L191-L198))
+  registers the new connection and closes the older one with 1000
+  ("replaced by a newer connection"); the older one's end removes the
+  registry entry only while it is still its own. `call` goes to the newest.
+- **Reconnect.** `client run --reconnect` runs `chargepoint.Client.Run`
+  ([chargepoint/chargepoint.go](https://github.com/cB-Sigma/ocpp/blob/5af4302fb9830c4dfbb6fea048ff62a6c3bbbb2d/chargepoint/chargepoint.go#L233-L254)),
+  which re-dials after a lost connection with its default
+  `chargepoint.Backoff`: 1 s plus 0 to 1 s, doubled after each failed dial,
+  at most 5 times. Each connection reports `connection-opened` and
+  `connection-closed`; `call` uses the current one. `Run` does not report
+  why a dial failed, so a first connection that is not up within
+  `--connect-timeout-ms` is `connection-failed` without the cause. With
+  `--reconnect` the adapter sets `chargepoint.Config.Ping` to 10 s
+  (cB-Sigma's default is no pings), so that a connection whose packets are
+  dropped is closed when its pong does not come.
+- **Large messages.** cB-Sigma's `ocpp.NewConn` sets coder/websocket's read
+  limit to 1 MiB, in both roles.
+
 ## What it cannot do
 
 - **Compression**: `csms.Config.AcceptOptions` accepts permessage-deflate,

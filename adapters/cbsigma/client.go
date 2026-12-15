@@ -27,7 +27,7 @@ func commandClient(args []string) error {
 	known := []string{"version", "url", "station", "fixture", "security-profile", "tls-dir", "compression",
 		"connect-timeout-ms", "timeout-ms"}
 	if run {
-		known = append(known, "hold-ms", "ready-file", "control-socket")
+		known = append(known, "hold-ms", "ready-file", "control-socket", "reconnect")
 	} else {
 		known = append(known, "payload")
 	}
@@ -116,6 +116,10 @@ func commandClient(args []string) error {
 	}
 	fullURL := chargepoint.EndpointURL(base, station)
 	connectTimeout := time.Duration(connectTimeoutMs) * time.Millisecond
+	if run && f.has("reconnect") {
+		return exitCode(clientRunReconnect(version, base, fullURL, station, fx, opts, connectTimeout, holdMs,
+			f.get("ready-file", readyFile), f.get("control-socket", controlSocket)))
+	}
 	if run {
 		return exitCode(clientRun(version, base, fullURL, station, fx, opts, connectTimeout, holdMs,
 			f.get("ready-file", readyFile), f.get("control-socket", controlSocket)))
@@ -290,6 +294,157 @@ func clientRun(version, base, fullURL, station string, fx *fixture, opts connect
 	// cB-Sigma closes with status 1000 and the reason given.
 	conn.close("")
 	event("connection-closed", station, "code", 1000, "reason", "")
+	event("stopped", "")
+	return 0
+}
+
+// reconnectPing is the WebSocket ping interval of client run --reconnect
+// (chargepoint.Config.Ping; cB-Sigma's default is none). Without pings a
+// connection whose packets are dropped is never found lost; with them
+// cB-Sigma closes it when a pong does not come within the interval.
+const reconnectPing = 10 * time.Second
+
+// clientRunReconnect is client run --reconnect: cB-Sigma's
+// chargepoint.Client.Run connects and, after a lost connection, re-dials
+// with its own back-off (chargepoint.Backoff, its defaults) until the
+// station stops. Each connection reports connection-opened and
+// connection-closed; call goes to the current connection.
+func clientRunReconnect(version, base, fullURL, station string, fx *fixture, opts connectOptions,
+	connectTimeout time.Duration, holdMs int64, ready, controlPath string) int {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	e := newEndpoint(version, fx, "station", true)
+	vi := versions[version]
+
+	// open: the connection-opened event of the current connection was
+	// written and its connection-closed was not.
+	var mu sync.Mutex
+	open := false
+	local := false // the adapter closes the connection: no reconnection follows
+	var c *chargepoint.Client
+	opened := func() {
+		// chargepoint.Config cannot offer permessage-deflate.
+		event("connection-opened", station, "subprotocol", nullable(c.Version()), "remote", fullURL,
+			"compression", false)
+	}
+	cfg := chargepoint.Config{
+		URL:            base,
+		ID:             station,
+		Versions:       []string{vi.wire},
+		TLS:            opts.tls,
+		Timeout:        time.Hour,
+		SkipValidation: e.invalidAnswers(),
+		Ping:           reconnectPing,
+		// OnConnect runs on its own goroutine after the connection is up;
+		// a connection that ended before it ran has no current Conn, and
+		// OnDisconnect reports its open.
+		OnConnect: func(_ context.Context, cl *chargepoint.Client) {
+			mu.Lock()
+			defer mu.Unlock()
+			if cl.Conn() != nil && !open {
+				open = true
+				opened()
+			}
+		},
+		OnDisconnect: func(_ *chargepoint.Client, err error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if !open {
+				event("connection-opened", station, "subprotocol", nil, "remote", fullURL, "compression", false)
+			}
+			open = false
+			code, reason := closeOf(err)
+			if local {
+				// cB-Sigma closes with status 1000 and the reason given.
+				code, reason = 1000, ""
+			}
+			event("connection-closed", station, "code", code, "reason", reason)
+		},
+		OnResultError: e.onResultError(station),
+	}
+	if opts.profile == 1 || opts.profile == 2 {
+		cfg.Password = fx.password(station)
+	}
+	c = chargepoint.New(cfg)
+	all := map[string]bool{}
+	for a := range vi.fromStation {
+		all[a] = true
+	}
+	for a := range vi.fromCSMS {
+		all[a] = true
+	}
+	for action := range all {
+		action := action
+		c.HandleVersion(vi.wire, action, func(ctx context.Context, _ *chargepoint.Client, payload json.RawMessage) (any, error) {
+			return e.handle(ctx, station, action, payload)
+		})
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	ran := make(chan struct{})
+	go func() {
+		_ = c.Run(ctx)
+		close(ran)
+	}()
+	stop := func() {
+		mu.Lock()
+		local = true
+		mu.Unlock()
+		c.Close("")
+		cancel()
+		select {
+		case <-ran:
+		case <-time.After(5 * time.Second):
+		}
+	}
+	// Run keeps re-dialling and does not return a dial's error: the first
+	// connection must be up within --connect-timeout-ms.
+	wctx, wcancel := context.WithTimeout(ctx, connectTimeout)
+	err := c.WaitConnected(wctx)
+	wcancel()
+	if err != nil {
+		stop()
+		event("connection-failed", station, "url", fullURL,
+			"detail", "no connection within --connect-timeout-ms (cB-Sigma's Run re-dials and does not report why a dial failed)")
+		event("stopped", "")
+		return 3
+	}
+	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
+		timeoutMs int64) resultDoc {
+		conn := c.Conn()
+		if conn == nil {
+			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
+				errMsg: "the connection is closed"}
+		}
+		if wanted != nil && *wanted != "" && *wanted != station {
+			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
+				errMsg: fmt.Sprintf("no open connection for station %q", *wanted)}
+		}
+		return e.execute(station, action, payload, timeoutMs, c, conn.Done())
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "client: cannot open the control socket %s: %v\n", controlPath, err)
+		stop()
+		return 3
+	}
+	if err := os.WriteFile(ready, []byte("ready\n"), 0o644); err != nil {
+		fmt.Fprintf(os.Stderr, "client: cannot write %s: %v\n", ready, err)
+		return 1
+	}
+	event("ready", station, "version", version, "url", fullURL)
+
+	var hold <-chan time.Time
+	if holdMs > 0 {
+		hold = time.After(time.Duration(holdMs) * time.Millisecond)
+	}
+	select {
+	case <-signals:
+	case <-hold:
+	}
+	_ = os.Remove(ready)
+	control.Close()
+	// The connection is closed with 1000 and Run's context ended before its
+	// back-off can re-dial; OnDisconnect reports the close.
+	stop()
 	event("stopped", "")
 	return 0
 }

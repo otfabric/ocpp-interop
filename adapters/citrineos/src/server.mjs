@@ -384,10 +384,11 @@ class Csms {
       return registered;
     };
     const handleClose = network._handleWebsocketClose.bind(network);
-    network._handleWebsocketClose = async (identifier, code, reason, ...rest) => {
+    // _handleWebsocketClose(identifier, ws, code, reason, connLogger) in v2.1.0.
+    network._handleWebsocketClose = async (identifier, ws, code, reason, ...rest) => {
       const station = getStationIdFromIdentifier(identifier);
       try {
-        return await handleClose(identifier, code, reason, ...rest);
+        return await handleClose(identifier, ws, code, reason, ...rest);
       } finally {
         if (this.open.delete(station)) {
           event('connection-closed', station, { code: Number.isInteger(code) ? code : null, reason: reason ? String(reason) : '' });

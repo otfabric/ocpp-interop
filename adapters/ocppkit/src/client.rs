@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ocpp_kit::Version;
-use ocpp_kit::engine::Role;
+use ocpp_kit::decode::DecodeOptions;
+use ocpp_kit::engine::{Backoff, Role};
 use ocpp_kit::transport::{BasicAuthPassword, ClientTls, Event, Handle, SecurityProfile, Station};
 use serde_json::{Value, json};
 use tokio::signal::unix::{SignalKind, signal};
@@ -15,7 +16,7 @@ use crate::control::{self, ControlHandler};
 use crate::endpoint::{Endpoint, FixtureHandler};
 use crate::fixture::Fixture;
 use crate::out::{ResultDoc, event};
-use crate::server::{close_fields, engine_config};
+use crate::server::{MAX_MESSAGE, close_fields, engine_config};
 use crate::{ADAPTER, tls};
 
 pub struct ConnectOptions {
@@ -26,11 +27,25 @@ pub struct ConnectOptions {
     pub tls: Option<ClientTls>,
     pub compression: bool,
     pub connect_timeout: Duration,
+    /// client run --reconnect (contract 0.9): ocpp-kit's own reconnection
+    /// (StationBuilder::reconnect) after the connection is lost.
+    pub reconnect: bool,
 }
 
-/// Opens the station's connection: one attempt, no reconnect. With the
-/// handle, whether permessage-deflate was negotiated (Event::Connected), or
-/// None if the event was not seen.
+/// The reconnect schedule of --reconnect (OCPP 2.x Part 4 §5.4, ocpp-kit's
+/// Backoff): RetryBackOffWaitMinimum 10 s, RetryBackOffRandomRange 5 s,
+/// RetryBackOffRepeatTimes 0, so a retry every 10 to 15 s. ocpp-kit's
+/// default (10 s, 10 s, 3 doublings) waits up to 90 s between attempts.
+const RECONNECT_BACKOFF: Backoff = Backoff {
+    wait_minimum: Duration::from_secs(10),
+    random_range: Duration::from_secs(5),
+    repeat_times: 0,
+};
+
+/// Opens the station's connection. The first attempt is the only one: a
+/// failure ends the station, with or without --reconnect. With the handle,
+/// whether permessage-deflate was negotiated (Event::Connected), or None if
+/// the event was not seen.
 pub async fn connect(
     opts: ConnectOptions,
     endpoint: Arc<Endpoint>,
@@ -43,7 +58,9 @@ pub async fn connect(
         .url(opts.base.clone())
         .versions([version])
         .compression(opts.compression)
-        .reconnect(false)
+        .reconnect(opts.reconnect)
+        .backoff(RECONNECT_BACKOFF)
+        .decode_options(DecodeOptions::strict().with_max_payload_size(MAX_MESSAGE))
         .engine_config(engine_config(Role::ChargingStation, version))
         .handler(FixtureHandler(endpoint));
     match opts.profile {
@@ -152,6 +169,7 @@ pub async fn run(
     let station = opts.station.clone();
     let version = opts.version.clone();
     let offered = opts.compression;
+    let reconnect = opts.reconnect;
     let url = format!("{}/{}", opts.base, opts.station);
     let (handle, compressed) = match connect(opts, endpoint.clone(), &fixture).await {
         Ok(h) => h,
@@ -168,20 +186,26 @@ pub async fn run(
     endpoint.watch(station.clone(), &handle);
     // Event::Connected says whether permessage-deflate was negotiated; not
     // offered, it was not.
-    let compression = match compressed {
-        Some(c) => json!(c),
-        None if !offered => json!(false),
-        None => Value::Null,
+    // Whether the last connection reported is open (--reconnect).
+    let up = std::cell::Cell::new(false);
+    let opened = |compressed: Option<bool>| {
+        up.set(true);
+        let compression = match compressed {
+            Some(c) => json!(c),
+            None if !offered => json!(false),
+            None => Value::Null,
+        };
+        event(
+            "connection-opened",
+            Some(&station),
+            vec![
+                ("subprotocol", json!(format!("ocpp{version}"))),
+                ("remote", json!(url)),
+                ("compression", compression),
+            ],
+        );
     };
-    event(
-        "connection-opened",
-        Some(&station),
-        vec![
-            ("subprotocol", json!(format!("ocpp{version}"))),
-            ("remote", json!(url)),
-            ("compression", compression),
-        ],
-    );
+    opened(compressed);
     let control_handle = handle.clone();
     let control_endpoint = endpoint.clone();
     let control_station = station.clone();
@@ -245,6 +269,15 @@ pub async fn run(
     let lost = async {
         loop {
             match events.recv().await {
+                // With --reconnect, ocpp-kit dials again by itself (with
+                // RECONNECT_BACKOFF); every connection is reported, and the
+                // control socket keeps the same Handle, which follows the
+                // station across connections.
+                Ok(Event::Disconnected { reason }) if reconnect => {
+                    up.set(false);
+                    event("connection-closed", Some(&station), close_fields(&reason));
+                }
+                Ok(Event::Connected { compressed, .. }) if reconnect => opened(Some(compressed)),
                 Ok(Event::Disconnected { reason }) => return close_fields(&reason),
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => {
                     return vec![("code", Value::Null), ("reason", Value::Null)];
@@ -276,12 +309,14 @@ pub async fn run(
     }
     handle.shutdown(Duration::from_secs(5)).await;
     // This end closed the connection: ocpp-kit does not report the close
-    // frame it sent.
-    event(
-        "connection-closed",
-        Some(&station),
-        vec![("code", Value::Null), ("reason", Value::Null)],
-    );
+    // frame it sent. With --reconnect, only if a connection was open.
+    if up.get() {
+        event(
+            "connection-closed",
+            Some(&station),
+            vec![("code", Value::Null), ("reason", Value::Null)],
+        );
+    }
     event("stopped", None, vec![]);
     0
 }

@@ -109,6 +109,9 @@ declares, except `compression` for chargetime:
 | `messageIds` | true | false | true | true | true | true | false | false |
 | `send`, `callResultError` | false | false | false | false | false | true in 2.1 | true in 2.1 | false |
 | `localController` (contract 0.8) | — | — | — | — | — | — | 2.0.1 and 2.1, profiles 0 to 3 | — |
+| `server.duplicateIdentity` (contract 0.9) | allow-both, newest (the adapter's own server loop) | allow-both, newest (sessions by UUID; the adapter maps an identity to its newest) | reject-new (ocpp-go closes the new connection with 1008) | — (no server role) | reject-new (CitrineOS refuses with 401 while it holds the identity) | replace | replace | reject-new (HTTP 409) |
+| `client.reconnect` (contract 0.9) | true (websockets' own reconnection) | — (Java-OCA-OCPP does not reconnect) | true (ocpp-go's ws client) | true (libocpp; the adapter sets RetryBackOff 10 s + up to 5 s) | — (no station role) | true (chargepoint.Client.Run; the adapter enables its 10 s ping) | true (ocpp-kit; the adapter sets its back-off to 10 s + up to 5 s) | true (the upstream's ReconnectPolicy defaults) |
+| `largeMessages` (contract 0.9) | (true: max_size 1 MiB) | (true) | (true: no read limit) | (true: 4 MiB) | (true: ws default) | (true: 1 MiB) | (true: 1 MiB) | (true: 1 MiB) |
 
 Each adapter explains its limitations in `notes`, per version. Known
 upstream defects that the self-tests show are in
@@ -166,6 +169,16 @@ pairings with it.
 | `fixtureCallErrors` | The adapter answers with the CALLERROR a fixture's `callError` answer names. Without it, such a fixture exits 5 |
 | `fixtureAnswers` | Every answer is the fixture's, and an action the fixture does not answer is answered with `NotImplemented`. Not declared means `true`. `false` (citrineos): the upstream is an application that answers by itself; `handles` then lists only the actions whose answer the self-tests found equal to the fixture's, and the `NotImplemented` test against it is `SKIP_UNSUPPORTED` |
 | `messageIds` | Result documents and the `call-sent` and `call-result` events carry the message id of the CALL the upstream sent |
+| `largeMessages` | Contract 0.9: a message of at least 128 KiB is received in both roles. Not declared means `true`; `false` names the upstream limit in `notes` and the test then sends nothing over 63 KiB |
+
+Role keys of contract 0.9 ([Identities, reconnection and message
+sizes](CONTAINER_CONTRACT.md#identities-reconnection-and-message-sizes)):
+`server.duplicateIdentity` (`replace`, `reject-new` or `allow-both`, with
+`server.duplicateRouting` `newest` or `oldest` for the last) is the
+upstream's documented policy for a second connection under an identity
+that has an open one, with the evidence in `notes`; `client.reconnect`
+`true` when `client run --reconnect` re-dials with the upstream's own
+reconnection. Absent: not tested.
 
 Not a feature key but an object of the version, beside `client` and
 `server`: `localController` (contract 0.8), `{"supported": true,

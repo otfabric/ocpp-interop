@@ -87,7 +87,9 @@ without changing what they do: the router's `onMessage` and network hook
 writes), `registerConnection` and the network connection's close handler
 (`connection-opened` with the negotiated subprotocol, the remote address and
 whether permessage-deflate was negotiated; `connection-closed` with the close
-code), and the authenticator and subprotocol check (`connection-rejected`
+code and reason: `_handleWebsocketClose(identifier, ws, code, reason, ...)`
+in v2.1.0, which the adapter read as `(identifier, code, reason)` up to
+v0.10.0, so its events had no code), and the authenticator and subprotocol check (`connection-rejected`
 with reason `unknown-station`, `authentication` or `subprotocol`).
 
 ## Limitations
@@ -133,8 +135,24 @@ with reason `unknown-station`, `authentication` or `subprotocol`).
   does not answer within CitrineOS's `maxCallLengthSeconds` (20) is
   disconnected by CitrineOS.
 - **A second connection for a connected identity** is refused with HTTP 401
-  (CitrineOS's ConnectedStationFilter), reported as `connection-rejected`
-  with reason `authentication`.
+  (`server.duplicateIdentity` `reject-new`):
+  [`ConnectedStationFilter`](https://github.com/citrineos/citrineos-core/blob/4fd7599b91c2fb6e6065e7c9b94be69880cced27/packages/ocpp/src/transport/network-connection/authenticator/connected-station-filter.ts),
+  which `Authenticator.authenticate` runs at the upgrade, refuses an
+  identity that CitrineOS's connection cache holds. The adapter reports it as
+  `connection-rejected` with reason `authentication`. The cache entry goes
+  when CitrineOS handles the close of the old connection, or expires after 3
+  ping intervals (refreshed at each ping). A connection lost without a close
+  therefore holds the identity until CitrineOS's keepalive finds it dead
+  (`WebsocketNetworkConnection._ping`; with the adapter's `pingInterval` of
+  60 s, a ping 60 s after the last pong, the first 60 to 120 s after the
+  connection opened, and 60 s for the pong); a station that re-dials sooner
+  is refused until then. `WebsocketNetworkConnection._onConnection` also
+  terminates an old connection it still holds when a new one gets past the
+  filter, which happens only once the cache entry has expired.
+- **Message sizes:** CitrineOS's `ws` server sets no `maxPayload`
+  (`_createAndStartWebsocketServer`), so the default of ws 8.21.3, 100 MiB,
+  applies: `features.largeMessages` is `true`.
+- **`client run --reconnect`** exits 5, like every `client` command.
 - **Security profile 3:** once a BootNotification has given CitrineOS a
   serial number, it requires the client certificate's CommonName to equal
   that serial number, not the identity

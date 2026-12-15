@@ -11,6 +11,7 @@ import eu.chargetime.ocpp.feature.profile.ClientCoreEventHandler;
 import eu.chargetime.ocpp.feature.profile.ClientCoreProfile;
 import eu.chargetime.ocpp.wss.WssSocketBuilder;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -47,7 +48,7 @@ final class ClientCommand {
     Set<String> known =
         new HashSet<>(Set.of("version", "url", "station", "fixture", "security-profile", "tls-dir",
             "compression", "connect-timeout-ms", "timeout-ms"));
-    known.addAll(run ? Set.of("hold-ms", "ready-file", "control-socket") : Set.of("payload"));
+    known.addAll(run ? Set.of("hold-ms", "reconnect", "ready-file", "control-socket") : Set.of("payload"));
     Main.Flags flags = Main.flags(args.subList(1, args.size()), known);
     if (!flags.positional.isEmpty()) {
       throw new Main.UsageException("unexpected argument '" + flags.positional.get(0) + "'");
@@ -76,6 +77,11 @@ final class ClientCommand {
     }
     WssSocketBuilder wss =
         profile >= 2 ? Tls.client(Path.of(flags.get("tls-dir", "")), profile, (int) connectTimeoutMs) : null;
+    // After the usage checks (--tls-dir included), before the fixture.
+    if (flags.has("reconnect")) {
+      throw new Main.UnsupportedException(
+          "--reconnect: the JSONClient and MultiProtocolJSONClient of Java-OCA-OCPP do not reconnect by themselves");
+    }
     Fixture fixture = Main.fixture(flags, version);
     String station = flags.get("station", fixture.firstStation);
     if ((profile == 1 || profile == 2) && !fixture.stations.containsKey(station)) {
@@ -83,7 +89,7 @@ final class ClientCommand {
           "--station '" + station + "' is not in the fixture: security profiles 1 and 2 need its password");
     }
     Transport transport = new Transport(profile, wss, compression);
-    String fullUrl = station.isEmpty() ? url : url.replaceAll("/+$", "") + "/" + station;
+    String fullUrl = station.isEmpty() ? url : url.replaceAll("/+$", "") + "/" + pathSegment(station);
 
     if (run) {
       return clientRun(version, url, fullUrl, station, fixture, transport, connectTimeoutMs, holdMs,
@@ -110,6 +116,24 @@ final class ClientCommand {
     }
     Out.line(document);
     return Out.exitCode(document);
+  }
+
+  /**
+   * The identity as an RFC 3986 path segment: every UTF-8 byte that is not unreserved, a sub-delim,
+   * ":" or "@" percent-encoded.
+   */
+  static String pathSegment(String identity) {
+    StringBuilder out = new StringBuilder();
+    for (byte b : identity.getBytes(StandardCharsets.UTF_8)) {
+      int c = b & 0xff;
+      if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+          || "-._~!$&'()*+,;=:@".indexOf(c) >= 0) {
+        out.append((char) c);
+      } else {
+        out.append('%').append(String.format("%02X", c));
+      }
+    }
+    return out.toString();
   }
 
   /** The transport settings of a station: the security profile, WSS, compression. */
@@ -143,7 +167,10 @@ final class ClientCommand {
           }
         };
     String base = url.replaceAll("/+$", "");
-    String identity = station.isEmpty() ? null : station;
+    // The upstream appends the identity to the URL as it is: percent-encoded
+    // here where RFC 3986 needs it ("|" is "%7C"). The Basic user name above
+    // is the identity unencoded.
+    String identity = station.isEmpty() ? null : pathSegment(station);
     if (endpoint.version().equals("1.6")) {
       JSONClient client =
           new JSONClient(new ClientCoreProfile(endpoint.handler(ClientCoreEventHandler.class)), identity, configuration);

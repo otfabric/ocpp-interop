@@ -91,6 +91,46 @@ station offers it only with `--compression` (`compression=None` otherwise).
 `connection-opened` reports whether it was negotiated
 (`connection.protocol.extensions`), at both ends.
 
+## Identities, duplicates, reconnection and message sizes
+
+Contract 0.9.
+
+- **Identities.** The station percent-encodes the identity in the URL where
+  RFC 3986 needs it (`|` becomes `%7C`; the other characters a path segment
+  allows, `+` included, stay as they are); the server decodes the last path
+  segment (`urllib.parse.unquote`).
+- **Duplicate identities** (`server.duplicateIdentity` `allow-both`,
+  `duplicateRouting` `newest`). The ocpp package keeps no registry of
+  connections; the CSMS is the adapter's own loop around the upstream
+  `ChargePoint`, as the upstream's examples have it
+  ([ocpp_interop/server.py](ocpp_interop/server.py), `run.handler`). A
+  second connection under an identity gets a `ChargePoint` of its own; the
+  first stays open, and both answer. `call` sends on the newest open
+  connection of the identity. Each identity keeps a list of its open
+  connections, and a connection's cleanup removes only its own entry, so the
+  close of an older connection never takes the newer one off, and when the
+  newest closes `call` goes to the one before it (up to v0.10.0 one entry
+  per identity: the older connection, still open, could no longer be sent to).
+  A connection with a wrong password is refused in `process_request`, before
+  it has an entry.
+- **Reconnection** (`client.reconnect`). `client run --reconnect` re-dials
+  with websockets' own reconnection, `async for connection in connect(...)`
+  (websockets 17.2): the first attempt after a lost connection is immediate;
+  after a failed attempt websockets waits a random 0 to 5 s, then 3.1 s,
+  growing by a factor of 1.618 up to 90 s (`websockets.client.backoff`:
+  3.1, 5.0, 8.1, 13.1, 21.3, 34.5, 55.8, 90 s), and each attempt is bounded
+  by `--connect-timeout-ms`. It retries network errors, timeouts and HTTP
+  500, 502, 503 and 504 (`websockets.client.process_exception`); any other
+  refusal, for example HTTP 401 from a CSMS that still holds the old
+  connection, ends the run with `connection-failed` and exit 3. websockets'
+  keepalive (a ping every 20 s, 20 s for the pong) finds a connection that
+  was lost without a close. Each connection reports `connection-opened` and
+  `connection-closed`; `call` sends on the connection of the moment
+  (`not-connected` between connections). Without `--reconnect` nothing
+  changes: a lost connection ends the run with exit 1.
+- **Message sizes** (`features.largeMessages`). websockets' `max_size`,
+  1 MiB, at both ends: passed explicitly, and websockets' default too.
+
 ## Actions
 
 `ocpp.v16`, `ocpp.v201` and `ocpp.v21` have a request and a response

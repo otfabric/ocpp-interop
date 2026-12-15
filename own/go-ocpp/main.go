@@ -32,7 +32,7 @@ var (
 const (
 	adapterName     = "otfabric"
 	schemaVersion   = "1.0"
-	contractVersion = "0.6"
+	contractVersion = "0.9"
 	readyFile       = "/run/ocpp-interop/ready"
 	controlSocket   = "/run/ocpp-interop/control.sock"
 )
@@ -47,7 +47,7 @@ const usage = `usage:
                       [--security-profile N] [--tls-dir DIR] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]
                       [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]
-                      [--ready-file PATH] [--control-socket PATH]
+                      [--reconnect] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]
                       [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]
                       [--timeout-ms N]
@@ -85,7 +85,7 @@ type flagSet struct {
 }
 
 // switches are the flags without a value (docs/CONTAINER_CONTRACT.md, Commands).
-var switches = map[string]bool{"compression": true}
+var switches = map[string]bool{"compression": true, "reconnect": true}
 
 func parseFlags(args []string, known ...string) (*flagSet, error) {
 	allowed := map[string]bool{}
@@ -382,10 +382,21 @@ func versionCapabilities(version string) *object {
 			"into a type that validates itself with ValidateResponse, so go-ocpp answers an invalid one with a " +
 			"CALLRESULTERROR; an invalidAnswers entry of the fixture is sent as it is (a raw result). The events of " +
 			"both come from the frame observer.",
+		"Duplicate identities: replace. go-ocpp's server.Server.ServeHTTP (server/server.go) keeps its default " +
+			"replace policy (server.ReplaceExisting; the adapter does not set WithReplacePolicy): the older session is " +
+			"closed with 1008 \"replaced by a new connection\" (server.ErrReplaced) and call goes to the new one.",
+		"Reconnect: client run --reconnect uses client.WithReconnect(client.DefaultReconnect()): after a lost " +
+			"connection go-ocpp redials with a wait of 5 s plus 0 to 10 s before the first attempt, doubled for each " +
+			"further attempt up to 5 times (client.Client.backoff). The adapter also sets client.WithPingInterval to " +
+			"10 s (go-ocpp's default is no pings), so that a connection whose packets are dropped is found lost.",
+		"Large messages: client.WithMaxMessageSize and server.WithMaxMessageSize are 1 MiB (go-ocpp's default is " +
+			"64 KiB).",
 	}
 	return newObject().
-		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles)).
-		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles)).
+		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles).
+			set("reconnect", true)).
+		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles).
+			set("duplicateIdentity", "replace")).
 		set("features", newObject().
 			set("securityProfiles", []int{0, 1, 2, 3}).
 			set("compression", true).

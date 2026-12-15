@@ -56,7 +56,16 @@ is built on, the way `ChargePoint` uses them:
   appended to the URL by libocpp (`ocpp::Uri::parse_and_validate`), HTTP
   Basic authentication in profiles 1 and 2 (user = identity, password = the
   fixture's), and TLS in profiles 2 and 3. One connection attempt
-  (`max_connection_attempts` 0), no WebSocket pings.
+  (`max_connection_attempts` 0), no WebSocket pings. With `client run
+  --reconnect` (contract 0.9) libocpp re-dials by itself after a lost
+  connection (`thread_websocket_client_loop`, `should_reconnect`), with its
+  OCPP 2.x back-off (`get_reconnect_backoff_ms`) and the adapter's values:
+  `RetryBackOffWaitMinimum` 10 s, `RetryBackOffRandomRange` 5 s,
+  `RetryBackOffRepeatTimes` 0 and no attempt limit (-1), so a retry every
+  10 to 15 s; each connection reports `connection-opened` and
+  `connection-closed`, and `call` keeps working. Received messages may be
+  up to 4 MiB (`max_incoming_message_size`, libocpp's default, set
+  explicitly), so `features.largeMessages` holds.
 - **`ocpp::MessageQueue<M>`** ([message_queue.hpp](https://github.com/EVerest/everest-core/blob/6ec45dd0bf8aa104074d659aad5488dba393145d/lib/everest/ocpp/include/ocpp/common/message_queue.hpp)):
   sends CALLs one at a time (`push_call_async`), matches the CALLRESULT or
   CALLERROR to the CALL in flight, times it out, and sends the answers

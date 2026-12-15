@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! `server`: a CSMS, ocpp-kit's transport::Csms for one OCPP version.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -31,6 +31,11 @@ pub struct ServerOptions {
     pub ready_file: String,
     pub control_socket: String,
 }
+
+/// The largest WebSocket message either role receives (features.largeMessages,
+/// contract 0.9): ocpp-kit's default of 1 MiB (WsConfig, DecodeOptions), set
+/// here so that an upstream change of the default cannot lower it.
+pub const MAX_MESSAGE: usize = 1024 * 1024;
 
 pub fn engine_config(role: Role, version: Version) -> EngineConfig {
     // Every CALL has the deadline of its --timeout-ms; the contract has no
@@ -108,6 +113,11 @@ pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
         .handler(FixtureHandler(endpoint.clone()))
         // A CSMS accepts permessage-deflate whenever a station offers it.
         .compression(true)
+        // A new connection under an identity that has an open session
+        // closes the old one (duplicateIdentity "replace"); ocpp-kit's
+        // default, set here so that the capabilities stay true.
+        .supersede_existing(true)
+        .max_message_size_bytes(MAX_MESSAGE)
         .engine_config(engine_config(Role::Csms, version));
     if profile >= 2 {
         match tls::server_tls(opts.tls_dir.as_deref().unwrap_or(""), profile) {
@@ -136,7 +146,12 @@ pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
         }
     };
     let handle = csms.handle();
-    let open: Arc<Mutex<HashSet<String>>> = Arc::new(Mutex::new(HashSet::new()));
+    // The open connections per identity. A count, not a set: ocpp-kit
+    // supersedes an open session when its identity connects again
+    // (CsmsBuilder::supersede_existing, on by default), and the old session's
+    // Closed comes after the new one's Opened; with a set, that Closed took
+    // the identity out and the new connection's close went unreported.
+    let open: Arc<Mutex<HashMap<String, usize>>> = Arc::new(Mutex::new(HashMap::new()));
 
     // Session events: connection-opened, -closed, -rejected.
     let mut events = handle.events();
@@ -153,11 +168,23 @@ pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
                     compressed,
                     ..
                 } => {
-                    open_events
+                    *open_events
                         .lock()
                         .unwrap_or_else(|p| p.into_inner())
-                        .insert(identity.as_str().to_string());
-                    if let Some(session) = sessions.session(&identity).await {
+                        .entry(identity.as_str().to_string())
+                        .or_insert(0) += 1;
+                    // ocpp-kit sends Opened just before it registers the
+                    // session (Csms::run_session), and a superseded session
+                    // is already gone from the registry: wait for this one.
+                    let mut session = None;
+                    for _ in 0..100 {
+                        session = sessions.session(&identity).await;
+                        if session.is_some() {
+                            break;
+                        }
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                    }
+                    if let Some(session) = session {
                         watcher.watch(identity.as_str().to_string(), &session);
                     }
                     event(
@@ -171,11 +198,22 @@ pub async fn run(opts: ServerOptions, fixture: Arc<Fixture>) -> i32 {
                     );
                 }
                 SessionEvent::Closed { identity, reason } => {
-                    if open_events
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .remove(identity.as_str())
-                    {
+                    let was_open = {
+                        let mut open = open_events.lock().unwrap_or_else(|p| p.into_inner());
+                        let id = identity.as_str();
+                        match open.get(id).copied().unwrap_or(0) {
+                            0 => false,
+                            1 => {
+                                open.remove(id);
+                                true
+                            }
+                            n => {
+                                open.insert(id.to_string(), n - 1);
+                                true
+                            }
+                        }
+                    };
+                    if was_open {
                         event(
                             "connection-closed",
                             Some(identity.as_str()),

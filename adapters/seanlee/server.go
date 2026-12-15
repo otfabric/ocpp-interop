@@ -222,6 +222,12 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 		if sw.status < 400 {
 			return
 		}
+		if sw.status == http.StatusConflict {
+			// seanlee0923/ocpp refuses a second connection under an identity
+			// that has one open (reserveIdentity, RejectNewSession): no
+			// reason of connection-rejected names it.
+			return
+		}
 		offered := r.Header.Values("Sec-WebSocket-Protocol")
 		reason := "authentication"
 		switch {

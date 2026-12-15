@@ -33,7 +33,7 @@ use crate::fixture::{Fixture, FixtureError};
 
 pub const ADAPTER: &str = "ocppkit";
 const SCHEMA_VERSION: &str = "1.0";
-const CONTRACT_VERSION: &str = "0.8";
+const CONTRACT_VERSION: &str = "0.9";
 const READY_FILE: &str = "/run/ocpp-interop/ready";
 const CONTROL_SOCKET: &str = "/run/ocpp-interop/control.sock";
 const VERSIONS: [&str; 3] = ["1.6", "2.0.1", "2.1"];
@@ -57,7 +57,7 @@ const USAGE: &str = "usage:
                       [--security-profile N] [--tls-dir DIR] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]
                       [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]
-                      [--ready-file PATH] [--control-socket PATH]
+                      [--reconnect] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]
                       [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]
                       [--timeout-ms N]
@@ -89,7 +89,7 @@ struct Flags {
 }
 
 /// The flags without a value.
-const SWITCHES: [&str; 1] = ["compression"];
+const SWITCHES: [&str; 2] = ["compression", "reconnect"];
 
 fn parse_flags(args: &[String], known: &[&str]) -> Result<Flags, Failure> {
     let mut f = Flags {
@@ -326,7 +326,7 @@ fn command_client(args: &[String]) -> Outcome {
         "timeout-ms",
     ];
     if run {
-        known.extend(["hold-ms", "ready-file", "control-socket"]);
+        known.extend(["hold-ms", "reconnect", "ready-file", "control-socket"]);
     } else {
         known.push("payload");
     }
@@ -385,6 +385,7 @@ fn command_client(args: &[String]) -> Outcome {
         tls,
         compression: f.has("compression"),
         connect_timeout: Duration::from_millis(connect_timeout_ms),
+        reconnect: run && f.has("reconnect"),
     };
     let rt = runtime();
     let code = if run {
@@ -606,10 +607,13 @@ fn version_capabilities(version: &str) -> Value {
         } else {
             format!("OCPP {version} has no SEND or CALLRESULTERROR.")
         },
+        "Duplicate identities (contract 0.9): duplicateIdentity replace. ocpp-kit's Csms supersedes an open session when its identity connects again (CsmsBuilder::supersede_existing, on by default and set by the adapter): Csms::run_session removes the old session from its registry, reports SessionEvent::Superseded, drains the old one (supersede_drain, 5 s) and cuts it; a session that ends removes its registry entry only if it is still its own (Session::id), so the replaced one cannot evict the new one. The adapter counts the open connections per identity, so the old session's Closed, which comes after the new one's Opened, does not hide the new one's close.".to_string(),
+        "client run --reconnect (contract 0.9): ocpp-kit's station dials again by itself after a lost connection (StationBuilder::reconnect, Part 4 §5.4) with the adapter's Backoff: RetryBackOffWaitMinimum 10 s, RetryBackOffRandomRange 5 s, RetryBackOffRepeatTimes 0 (a retry every 10 to 15 s; OCPP 1.6J leaves the schedule to the implementation, and ocpp-kit uses the same one). Each connection is reported (Event::Connected, Event::Disconnected); the control socket uses the same Handle across connections. A first connection that fails still ends the command (exit 3). Lost connections are found by the WebSocket ping of ocpp-kit's default Keepalive (every 60 s, 30 s for the pong) or by TCP.".to_string(),
+        "Large messages (contract 0.9): both roles receive WebSocket messages of up to 1 MiB (CsmsBuilder::max_message_size_bytes, StationBuilder::decode_options with DecodeOptions::max_payload_size; ocpp-kit's default, set by the adapter).".to_string(),
     ];
     let mut doc = json!({
-        "client": {"supported": true, "sends": station_sends, "handles": csms_sends, "securityProfiles": client_profiles(version)},
-        "server": {"supported": true, "sends": csms_sends, "handles": station_sends, "securityProfiles": [0, 1, 2, 3]},
+        "client": {"supported": true, "sends": station_sends, "handles": csms_sends, "securityProfiles": client_profiles(version), "reconnect": true},
+        "server": {"supported": true, "sends": csms_sends, "handles": station_sends, "securityProfiles": [0, 1, 2, 3], "duplicateIdentity": "replace"},
         "features": {
             "securityProfiles": [0, 1, 2, 3],
             "compression": true,
@@ -617,6 +621,7 @@ fn version_capabilities(version: &str) -> Value {
             "callResultError": is21,
             "fixtureCallErrors": true,
             "messageIds": false,
+            "largeMessages": true,
         },
         "notes": notes,
     });

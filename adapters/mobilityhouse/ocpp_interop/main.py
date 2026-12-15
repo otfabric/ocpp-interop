@@ -26,7 +26,7 @@ USAGE = """usage:
                       [--security-profile N] [--tls-dir DIR] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]
                       [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]
-                      [--ready-file PATH] [--control-socket PATH]
+                      [--reconnect] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]
                       [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]
                       [--timeout-ms N]
@@ -85,7 +85,7 @@ class Unsupported(Exception):
 
 
 # Flags without a value (docs/CONTAINER_CONTRACT.md, Commands).
-SWITCHES = {"compression"}
+SWITCHES = {"compression", "reconnect"}
 
 
 def flags(args: list[str], known: set[str]) -> tuple[dict[str, str], list[str]]:
@@ -230,6 +230,19 @@ def version_capabilities(version: str) -> dict:
         "refused with HTTP 401 and the event.",
         "Compression: websockets' permessage-deflate. The server accepts it whenever a station offers it; the "
         "station offers it with --compression only. connection-opened reports whether it was negotiated.",
+        "duplicateIdentity allow-both, duplicateRouting newest: the CSMS is the adapter's loop around the "
+        "upstream ChargePoint (ocpp_interop/server.py, run.handler), as the upstream's examples have it; the "
+        "ocpp package keeps no registry of connections. A second connection under an identity gets a "
+        "ChargePoint of its own, the first stays open and both answer; call sends on the newest open "
+        "connection of the identity, and a connection's cleanup removes only its own entry.",
+        "reconnect: client run --reconnect re-dials with websockets' own reconnection, async for ... in "
+        "connect(...) (websockets 17.2). The first attempt after a lost connection is immediate; after a "
+        "failed attempt websockets waits a random 0 to 5 s, then 3.1 s, growing by a factor of 1.618 to "
+        "at most 90 s (websockets.client.backoff). It retries network errors, timeouts and HTTP 500, 502, "
+        "503 and 504 (websockets.client.process_exception); any other refusal (for example HTTP 401 from a "
+        "CSMS that still holds the old connection) ends the run with connection-failed, exit 3. Keepalive "
+        "pings (websockets: every 20 s, 20 s timeout) detect a connection lost without a close.",
+        "largeMessages: websockets' max_size is 1 MiB at both ends (passed explicitly; also its default).",
     ]
     if version == "2.1":
         notes[1] = (
@@ -247,8 +260,10 @@ def version_capabilities(version: str) -> dict:
         ]
     actions = declared(version)
     return {
-        "client": {"supported": True, "sends": actions["station"]["sends"], "handles": actions["station"]["handles"]},
-        "server": {"supported": True, "sends": actions["csms"]["sends"], "handles": actions["csms"]["handles"]},
+        "client": {"supported": True, "sends": actions["station"]["sends"], "handles": actions["station"]["handles"],
+                   "reconnect": True},
+        "server": {"supported": True, "sends": actions["csms"]["sends"], "handles": actions["csms"]["handles"],
+                   "duplicateIdentity": "allow-both", "duplicateRouting": "newest"},
         "features": {
             "securityProfiles": [0, 1, 2, 3],
             "compression": True,
@@ -256,6 +271,7 @@ def version_capabilities(version: str) -> dict:
             "callResultError": False,
             "fixtureCallErrors": True,
             "messageIds": True,
+            "largeMessages": True,
         },
         "notes": notes,
     }
@@ -284,7 +300,7 @@ def command_client(args: list[str]) -> int:
     mode, rest = args[0], args[1:]
     known = {"version", "url", "station", "fixture", "security-profile", "tls-dir", "compression",
              "connect-timeout-ms", "timeout-ms"}
-    known |= {"hold-ms", "ready-file", "control-socket"} if mode == "run" else {"payload"}
+    known |= {"hold-ms", "reconnect", "ready-file", "control-socket"} if mode == "run" else {"payload"}
     given, positional = flags(rest, known)
     if positional:
         raise UsageError(f"unexpected argument {positional[0]!r}")
@@ -315,7 +331,8 @@ def command_client(args: list[str]) -> int:
         return asyncio.run(client.run(version, url, station, fixture, profile, ssl_context, compression,
                                       connect_timeout_s, hold_ms,
                                       given.get("ready-file", READY_FILE),
-                                      given.get("control-socket", CONTROL_SOCKET)))
+                                      given.get("control-socket", CONTROL_SOCKET),
+                                      reconnect="reconnect" in given))
     if request_type(version, action) is None:
         output.write_line(output.result(version, action, ok=False, request=payload, error_code="unsupported",
                                         error_message=f"ocpp {version} has no request type for {action}"))
