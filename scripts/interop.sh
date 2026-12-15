@@ -1245,8 +1245,12 @@ reconnect_loop() {
             if [[ -z "$(session_calls "${srv}" "${sta}")" ]]; then ok_at=$(( ($(now_ms) - t0) / 1000 )); break; fi
             sleep 5
         done
-        running "${sta}" || problems+=("client run --reconnect ended")
-        [[ -n "${ok_at}" ]] || problems+=("no CALLs from both ends within 90 s: $(session_calls "${srv}" "${sta}" | tr '\n' ' ')")
+        running "${sta}" || problems+=("client run --reconnect ended: $(docker logs --tail 4 "${sta}" 2>&1 | tr '\n' ' ' | head -c 400)")
+        if [[ -z "${ok_at}" ]]; then
+            problems+=("no CALLs from both ends within 90 s: $(session_calls "${srv}" "${sta}" | tr '\n' ' ')")
+            # What the CSMS saw of the station's connections, for the diagnosis.
+            problems+=("the CSMS's last connection events: $(events "${srv}" | jq -R -c 'fromjson? | select((.event // "") | startswith("connection-")) | [.time, .event, .reason // .code // .remote]' 2>/dev/null | tail -6 | tr '\n' ' ')")
+        fi
         record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" \
             "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
     done

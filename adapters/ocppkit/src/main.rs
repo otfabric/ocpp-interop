@@ -612,8 +612,8 @@ fn version_capabilities(version: &str) -> Value {
         "Large messages (contract 0.9): both roles receive WebSocket messages of up to 1 MiB (CsmsBuilder::max_message_size_bytes, StationBuilder::decode_options with DecodeOptions::max_payload_size; ocpp-kit's default, set by the adapter).".to_string(),
     ];
     let mut doc = json!({
-        "client": {"supported": true, "sends": station_sends, "handles": csms_sends, "securityProfiles": client_profiles(version), "reconnect": true},
-        "server": {"supported": true, "sends": csms_sends, "handles": station_sends, "securityProfiles": [0, 1, 2, 3], "duplicateIdentity": "replace"},
+        "client": {"supported": true, "sends": station_sends, "handles": csms_sends, "securityProfiles": client_profiles(version), "reconnect": true, "callTimeoutSeconds": server::CALL_TIMEOUT_SECONDS},
+        "server": {"supported": true, "sends": csms_sends, "handles": station_sends, "securityProfiles": [0, 1, 2, 3], "duplicateIdentity": "replace", "callTimeoutSeconds": server::CALL_TIMEOUT_SECONDS},
         "features": {
             "securityProfiles": [0, 1, 2, 3],
             "compression": true,

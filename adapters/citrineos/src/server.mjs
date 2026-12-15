@@ -383,7 +383,7 @@ class Csms {
     network._onConnection = (ws, ...rest) => {
       const req = rest[rest.length - 1];
       const extensions = String(ws.extensions ?? '');
-      this.handshakes.set(stationOf(req.url), { remote: remoteOf(req), compression: extensions.includes('permessage-deflate') });
+      this.handshakes.set(stationOf(req.url), { ws, remote: remoteOf(req), compression: extensions.includes('permessage-deflate') });
       return onConnection(ws, ...rest);
     };
     const registerConnection = router.registerConnection.bind(router);
@@ -404,7 +404,10 @@ class Csms {
       try {
         return await handleClose(identifier, ws, code, reason, ...rest);
       } finally {
-        if (this.open.delete(station)) {
+        // Only the connection that is open: the close of an earlier one
+        // (a re-dial before CitrineOS noticed it gone) leaves the new one.
+        const current = this.open.get(station);
+        if (current && (!current.ws || current.ws === ws) && this.open.delete(station)) {
           event('connection-closed', station, { code: Number.isInteger(code) ? code : null, reason: reason ? String(reason) : '' });
           this.failPending(station, 'connection-lost', 'the connection closed while waiting');
         }

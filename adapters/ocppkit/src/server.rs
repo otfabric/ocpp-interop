@@ -37,11 +37,19 @@ pub struct ServerOptions {
 /// here so that an upstream change of the default cannot lower it.
 pub const MAX_MESSAGE: usize = 1024 * 1024;
 
+/// How long ocpp-kit keeps a CALL outstanding (callTimeoutSeconds, contract
+/// 0.9). It has no timeout per CALL, and from 0.9 a CALL the adapter stopped
+/// waiting for keeps its slot until this timeout ends: no other CALL goes
+/// out on the connection before (Part 4 §4.1.1). ocpp-kit's default; above
+/// every --timeout-ms of the tests.
+pub const CALL_TIMEOUT_SECONDS: u64 = 30;
+
 pub fn engine_config(role: Role, version: Version) -> EngineConfig {
-    // Every CALL has the deadline of its --timeout-ms; the contract has no
-    // CALL on the wire the test did not ask for (no automatic Heartbeat).
+    // Every CALL waits for the shorter of its --timeout-ms and
+    // CALL_TIMEOUT_SECONDS; the contract has no CALL on the wire the test
+    // did not ask for (no automatic Heartbeat).
     let mut config = EngineConfig::new(role, version)
-        .with_call_timeout(Duration::from_secs(3600))
+        .with_call_timeout(Duration::from_secs(CALL_TIMEOUT_SECONDS))
         .with_heartbeat(HeartbeatPolicy::Manual);
     // A CSMS answers whatever a station sends, BootNotification or not
     // (B02.FR.09 enforcement off): the tests send a CALL before a boot.
