@@ -31,6 +31,7 @@ Usage: validate-fixtures.py [--require-schema] [fixture.json ...]
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -256,6 +257,79 @@ def full_errors(fx, path):
     return errors
 
 
+# Requirements of the OCPP specification text that the OCA JSON schemas do
+# not express, on the messages the samples send (docs/FIXTURES.md, "Rules of
+# the specification text"). A sample that breaks one tests a peer on a
+# message the specification does not allow, so a refusal would be right.
+BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
+                 "signedMeterData", "digestValue", "priceScheduleSignature"}
+BASE64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+
+
+def walk(value, path=""):
+    """Every (path, key, value) of a payload."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield path, k, v
+            yield from walk(v, f"{path}.{k}")
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from walk(v, f"{path}[{i}]")
+
+
+def one_fraction_digit(number):
+    return isinstance(number, (int, float)) and round(number, 1) == number
+
+
+def spec_errors(fx):
+    errors = []
+    version = fx.get("ocppVersion")
+    for name, sample in (fx.get("samples") or {}).items():
+        action, payload = sample.get("action"), sample.get("payload") or {}
+        where = f"samples.{name}"
+        if version == "1.6":
+            # 1.6 §6.51, Security whitepaper §5.5: connectorId > 0.
+            if action in ("TriggerMessage", "ExtendedTriggerMessage") and payload.get("connectorId", 1) <= 0:
+                errors.append(f"{where}: connectorId must be > 0 (OCPP 1.6 §6.51, Security whitepaper §5.5)")
+            profiles = [v for _, k, v in walk(payload) if k in ("csChargingProfiles", "chargingProfile") and isinstance(v, dict)]
+            for prof in profiles:
+                purpose = prof.get("chargingProfilePurpose")
+                if "transactionId" in prof and purpose != "TxProfile":
+                    errors.append(f"{where}: transactionId on a {purpose} (OCPP 1.6 §7.8: only for TxProfile)")
+                if purpose == "TxProfile" and ("validFrom" in prof or "validTo" in prof):
+                    errors.append(f"{where}: validFrom/validTo on a TxProfile (OCPP 1.6 §7.8)")
+            if action == "RemoteStartTransaction" and "chargingProfile" in payload \
+                    and payload["chargingProfile"].get("chargingProfilePurpose") != "TxProfile":
+                errors.append(f"{where}: the chargingProfile of RemoteStartTransaction must be a TxProfile (OCPP 1.6 §6.33)")
+            continue
+        # OCPP 2.x
+        if action == "ClearChargingProfile":
+            crit = payload.get("chargingProfileCriteria") or {}
+            has_id = "chargingProfileId" in payload
+            has_crit = any(k in crit for k in ("stackLevel", "evseId", "chargingProfilePurpose"))
+            if has_id == has_crit:
+                errors.append(f"{where}: either chargingProfileId or criteria (stackLevel, evseId, chargingProfilePurpose), not "
+                              f"{'both' if has_id else 'neither'} (OCPP 2.x Part 2 K10.FR.02)")
+        if action == "GetChargingProfiles":
+            crit = payload.get("chargingProfile") or {}
+            has_id = "chargingProfileId" in crit
+            has_other = any(k in crit for k in ("stackLevel", "chargingLimitSource", "chargingProfilePurpose"))
+            if has_id == has_other:
+                errors.append(f"{where}: either chargingProfileId or stackLevel/chargingLimitSource/chargingProfilePurpose, not "
+                              f"{'both' if has_id else 'neither'} (OCPP 2.x Part 2 K09.FR.03)")
+        if action == "TriggerMessage" and payload.get("requestedMessage") == "StatusNotification" \
+                and "connectorId" not in (payload.get("evse") or {}):
+            errors.append(f"{where}: a StatusNotification trigger needs evse.connectorId (OCPP 2.x Part 2 F06.FR.13)")
+        for path, key, value in walk(payload):
+            if key == "evse" and isinstance(value, dict) and value.get("id", 1) <= 0:
+                errors.append(f"{where}{path}.evse.id: an EVSE id is > 0 (EVSEType)")
+            if version == "2.0.1" and key in ("limit", "minChargingRate") and not one_fraction_digit(value):
+                errors.append(f"{where}{path}.{key}: {value} has more than one digit fraction (OCPP 2.0.1 Part 2 datatypes)")
+            if key in BASE64_FIELDS and isinstance(value, str) and not BASE64.match(value):
+                errors.append(f"{where}{path}.{key}: not Base64 (the OCA schema's description)")
+    return errors
+
+
 def main(argv):
     require_schema = "--require-schema" in argv
     paths = [Path(a) for a in argv if not a.startswith("--")]
@@ -297,6 +371,7 @@ def main(argv):
         errors += semantic_errors(fx, path)
         errors += coverage_errors(fx)
         errors += full_errors(fx, path)
+        errors += spec_errors(fx)
         rel = path.relative_to(ROOT)
         if errors:
             failed += 1

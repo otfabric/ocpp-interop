@@ -138,15 +138,17 @@ run_client() {
 }
 
 # JSON helpers for jq, shared by the tests:
-#   norm   date-times without a zero fraction of a second, so that
-#          2026-01-01T10:00:00.000Z and 2026-01-01T10:00:00Z compare equal
+#   norm   date-times without trailing zeros in the fraction of a second, so
+#          that 10:00:00.000Z equals 10:00:00Z and 10:00:00.500Z equals
+#          10:00:00.5Z (CONTAINER_CONTRACT.md: an adapter may write
+#          milliseconds); +00:00 is written Z
 #   within(want; got)  every field of want is in got with an equal value
 #          (numbers compare by value); "${now}" in want stands for any RFC 3339
 #          UTC date-time. Arrays must have the same length.
 # shellcheck disable=SC2016,SC2034
 JQ_LIB='
 def isdate: type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$");
-def norm: if isdate then sub("\\.0+(?=Z$)"; "") | sub("\\+00:00$"; "Z") else . end;
+def norm: if isdate then sub("\\+00:00$"; "Z") | sub("(?<f>\\.[0-9]*[1-9])0+(?=Z$)"; "\(.f)") | sub("\\.0+(?=Z$)"; "") else . end;
 def within($want; $got):
   if ($want | type) == "object" then
     ($got | type) == "object" and ([$want | to_entries[] | . as $e | ($got | has($e.key)) and within($e.value; $got[$e.key])] | all)

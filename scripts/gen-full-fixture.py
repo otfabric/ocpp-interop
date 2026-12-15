@@ -33,6 +33,7 @@ to fixtures/<version>/full/fixture.json; scripts/validate-payloads.py checks
 it against the schemas, and `make fixtures` against the fixture rules.
 """
 
+import base64
 import copy
 import glob
 import hashlib
@@ -80,7 +81,13 @@ def make(schema, root, path, name, given=None, pad=True):
         return out
     if given is not None:
         if t == "array" and isinstance(given, list):
-            return [make(schema["items"], root, path + "[]", name, item, pad) for item in given]
+            # The first COMPLETE_ITEMS items get every optional field, and
+            # only the first has strings padded to their maxLength; the others
+            # stay as the baseline gives them. So a list at its edge length
+            # (1024 schedule periods, ten signed meter values) stays within
+            # the 128 KiB a docker exec argument may have.
+            return [make(schema["items"], root, path + "[]", name, item, pad and i == 0) if i < COMPLETE_ITEMS else item
+                    for i, item in enumerate(given)]
         return given
     if "enum" in schema:
         return pick(path, schema["enum"])
@@ -95,6 +102,12 @@ def make(schema, root, path, name, given=None, pad=True):
             return f"https://example.com/{name}"
         text = f"{name}-{int(hashlib.sha256(path.encode()).hexdigest(), 16) % 1000}"
         limit = schema.get("maxLength")
+        if name in BASE64_FIELDS:
+            # "Base64 encoded" (the field's description): bytes of the text,
+            # as many as fit in maxLength when padded.
+            size = (limit // 4) * 3 if limit is not None and pad else len(text)
+            raw = (text.encode() * (size // max(len(text), 1) + 1))[:size]
+            return base64.b64encode(raw).decode()
         if limit is not None:
             text = (text + "x" * limit)[:limit] if pad and len(text) < limit else text[:limit]
         return text
@@ -122,6 +135,68 @@ def make(schema, root, path, name, given=None, pad=True):
         # format"): any JSON value, here an object.
         return {"text": f"{name}-value", "number": 7, "list": [1, 2]}
     raise SystemExit(f"{path}: no value for schema {json.dumps(schema)[:200]}")
+
+
+# Fields whose description in the OCA schemas says "Base64 encoded".
+BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
+                 "signedMeterData", "digestValue", "priceScheduleSignature"}
+
+# The items of a list the baseline gives that are completed (see make).
+COMPLETE_ITEMS = 8
+
+
+def spec_fixups(vdir, action, payload, base=None):
+    """Make a generated request keep the rules of the specification text
+    that the OCA schemas do not express (docs/FIXTURES.md, "Rules of the
+    specification text"; scripts/validate-fixtures.py checks them). base is
+    the baseline's payload of the sample: of two fields that exclude each
+    other, the one it gives is kept."""
+    base = base or {}
+
+    def dicts(value):
+        if isinstance(value, dict):
+            yield value
+            for v in value.values():
+                yield from dicts(v)
+        elif isinstance(value, list):
+            for v in value:
+                yield from dicts(v)
+
+    if vdir == "v16":
+        if action == "RemoteStartTransaction" and isinstance(payload.get("chargingProfile"), dict):
+            payload["chargingProfile"]["chargingProfilePurpose"] = "TxProfile"  # 1.6 §6.33
+        for d in dicts(payload):
+            for key in ("csChargingProfiles", "chargingProfile"):
+                prof = d.get(key)
+                if not isinstance(prof, dict) or "chargingProfilePurpose" not in prof:
+                    continue
+                if prof["chargingProfilePurpose"] == "TxProfile":
+                    prof.pop("validFrom", None)  # 1.6 §7.8
+                    prof.pop("validTo", None)
+                else:
+                    prof.pop("transactionId", None)  # 1.6 §7.8: only for a TxProfile
+        return payload
+    if action == "ClearChargingProfile":  # K10.FR.02: the id or criteria
+        if "chargingProfileId" in payload and "chargingProfileCriteria" in payload:
+            payload.pop("chargingProfileCriteria" if "chargingProfileId" in base else "chargingProfileId")
+    if action == "GetChargingProfiles":  # K09.FR.03: ids or the other filters
+        crit, given = payload.get("chargingProfile") or {}, (base.get("chargingProfile") or {})
+        others = ("stackLevel", "chargingLimitSource", "chargingProfilePurpose")
+        if "chargingProfileId" in crit and any(k in crit for k in others):
+            if "chargingProfileId" in given:
+                for k in others:
+                    crit.pop(k, None)
+            else:
+                crit.pop("chargingProfileId")
+    if action == "TriggerMessage" and payload.get("requestedMessage") == "StatusNotification" \
+            and isinstance(payload.get("evse"), dict):
+        payload["evse"].setdefault("connectorId", 1)  # F06.FR.13
+    if vdir == "v201":  # "Accepts at most one digit fraction"
+        for d in dicts(payload):
+            for key in ("limit", "minChargingRate"):
+                if isinstance(d.get(key), float):
+                    d[key] = round(d[key], 1)
+    return payload
 
 
 # The fields of a derived idTokens answer that the derivation decides.
@@ -168,7 +243,8 @@ def main(argv):
         s = schema_of(sample["action"], "request")
         if s is None:
             raise SystemExit(f"no request schema for {sample['action']}")
-        sample["payload"] = make(s, s, f"{vdir}.{key}", sample["action"], sample["payload"])
+        base = copy.deepcopy(sample["payload"])
+        sample["payload"] = spec_fixups(vdir, sample["action"], make(s, s, f"{vdir}.{key}", sample["action"], sample["payload"]), base)
     for role, answers in out["answers"].items():
         for action, answer in answers.items():
             if "payload" in answer or answer.get("derived") == "idTokens":
