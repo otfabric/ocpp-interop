@@ -38,6 +38,8 @@ import { defaultFixturePath, loadFixture } from './fixture.mjs';
 import { SUPPORTED_VERSIONS } from './capabilities.mjs';
 
 const TENANT_ID = 1;
+// The length of the column CitrineOS stores an identity in (ChargingStation.ocppConnectionName).
+const CITRINEOS_IDENTITY_LENGTH = 36;
 const PG_DATA = '/var/lib/ocpp-interop/postgres';
 const PG_PORT = 5432;
 const AMQP_PORT = 5672;
@@ -465,7 +467,18 @@ class Csms {
   async seed(container) {
     const stations = container.resolve('chargingStationRepository');
     const authorizations = container.resolve('authorizationRepository');
-    for (const station of this.fixture.stations ?? []) {
+    for (const [index, station] of (this.fixture.stations ?? []).entries()) {
+      // CitrineOS stores the identity in a column of 36 characters
+      // (ChargingStation.ocppConnectionName, STRING(36)), and OCPP allows 48:
+      // a longer identity cannot be stored, and storing it fails CitrineOS's
+      // startup. The adapter leaves such a station out, so CitrineOS refuses
+      // it as unknown (HTTP 404), and says so; the first station is the
+      // default identity, without which no test runs.
+      if (station.id.length > CITRINEOS_IDENTITY_LENGTH) {
+        if (index === 0) throw unsupported(`stations[0].id: CitrineOS stores at most ${CITRINEOS_IDENTITY_LENGTH} characters of an identity, ${JSON.stringify(station.id)} has ${station.id.length}`);
+        console.error(`ocpp-interop: station ${JSON.stringify(station.id)} left out: CitrineOS stores at most ${CITRINEOS_IDENTITY_LENGTH} characters of an identity, this one has ${station.id.length}`);
+        continue;
+      }
       // Only the identity: CitrineOS takes vendor, model and serial number
       // from the station's BootNotification.
       const saved = await stations.createOrUpdateChargingStation(TENANT_ID, { tenantId: TENANT_ID, ocppConnectionName: station.id });
