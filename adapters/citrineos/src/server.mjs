@@ -41,6 +41,11 @@ const TENANT_ID = 1;
 // The length of the column CitrineOS stores an identity in (ChargingStation.ocppConnectionName).
 const CITRINEOS_IDENTITY_LENGTH = 36;
 const PG_DATA = '/var/lib/ocpp-interop/postgres';
+// Written once the fixture's data is in the database. The database outlives
+// the process when the container restarts (docker restart): CitrineOS keeps
+// its data, as a CSMS does, and the adapter does not write it again (a
+// second Authorization for an id token fails CitrineOS's startup).
+const SEEDED = '/var/lib/ocpp-interop/seeded';
 const PG_PORT = 5432;
 const AMQP_PORT = 5672;
 // CitrineOS's REST message API, on 127.0.0.1 inside the container. CitrineOS's
@@ -297,7 +302,9 @@ class Csms {
       fileAccess: { type: 'local', local: { defaultFilePath: this.filesDir } },
       cache: { type: 'memory' },
       // Swagger as CitrineOS defaults it: its message routes register their
-      // schemas through it. The logo path is read relative to the working directory.
+      // schemas through it (without it, v2.1.0 does not start: every route
+      // adds the MessageQuerystring schema with the same $id). The logo path
+      // is read relative to the working directory.
       swagger: { logoPath: '/opt/citrineos/dist/assets/logo.png' },
       logLevel: level === 'DEBUG' || level === 'TRACE' ? 2 : 3,
       ocpp,
@@ -328,7 +335,12 @@ class Csms {
 
       async onInitialized() {
         adapter.observe(this._container);
-        await adapter.seed(this._container);
+        if (fs.existsSync(SEEDED)) {
+          console.error('ocpp-interop: the database holds the fixture\'s data from before a restart');
+        } else {
+          await adapter.seed(this._container);
+          fs.writeFileSync(SEEDED, '');
+        }
       }
     }
     this.citrineos = new AdapterServer('all', config);

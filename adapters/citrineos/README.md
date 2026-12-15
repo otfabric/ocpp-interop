@@ -45,13 +45,18 @@ gives CitrineOS what CitrineOS takes from its data:
 |---|---|
 | `stations[].id` | a charging station (`createOrUpdateChargingStation`); the only stations the WebSocket server accepts (`allowUnknownChargingStations: false`: an unknown identity is refused with HTTP 404) |
 | `stations[].connectors` (1.6) | a connector each, on an EVSE of its own (`autoCommissionEvseForOcpp16Connector`, `createOrUpdateOcpp16Connector`) |
+| `stations[].evses` (2.x) | the EVSE and Connector components, as CitrineOS records the components a station reports (`findOrCreateEvseAndComponent`), so that a CALL for an EVSE (ReserveNow) can be sent before the station has reported its device model |
 | `stations[].password` | the device model variable `SecurityCtrlr.BasicAuthPassword`, which CitrineOS checks for security profiles 1 and 2 (HTTP 401 otherwise) |
 | `idTokens` | CitrineOS's Authorizations (`createAuthorization`) |
 | `answers.csms.BootNotification` | `ocpp.heartbeatInterval` (the `interval`) and `ocpp.unknownChargerStatus` (the `status`) |
 
 All of it goes through CitrineOS's own repositories, from its documented
 extension point (`CitrineOSServer.onInitialized`), before the server is
-ready. The other answers are CitrineOS's. `handles` in `print-capabilities`
+ready. A container restarted with its database (`docker restart`) keeps
+that data: the adapter marks the seeding done
+(`/var/lib/ocpp-interop/seeded`) and does not seed again, as CitrineOS's
+repositories would refuse the second Authorization of an idToken. The other
+answers are CitrineOS's. `handles` in `print-capabilities`
 lists the actions whose answers the self-tests found equal to the fixture's;
 the rest are in the capability notes and in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md). For the same reason the
@@ -73,9 +78,11 @@ adapter gives a name without a file.
 (`POST /ocpp/<version>/<module>/<action>?identifier=<station>&tenantId=1`,
 the paths CitrineOS registers, read when it registers them) with a
 `callbackUrl` on a local HTTP server of the adapter, which CitrineOS posts
-the station's answer to. A request CitrineOS's schema validation refuses is
-`invalid-request` (HTTP 400); an endpoint that does not send the CALL is
-`failed`; an action without an endpoint is `unsupported` (exit 5). The API
+the station's answer to. A request CitrineOS's schema validation refuses
+(HTTP 400), or that its endpoint checks and does not send (HTTP 200 with
+`success` `false`, for example a local list version that is not above the
+last one), is `invalid-request`; an endpoint that fails otherwise (HTTP 500)
+is `failed`; an action without an endpoint is `unsupported` (exit 5). The API
 listens on 127.0.0.1 in the container, and only the adapter calls it, so its
 authentication (from v2.1.0) is off: `auth.mode` `localBypass`. The default,
 `localDev`, refuses the `production` environment the adapter runs CitrineOS in.
