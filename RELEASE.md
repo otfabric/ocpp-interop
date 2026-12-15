@@ -81,6 +81,14 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 - Contract 0.9: a role declares `callTimeoutSeconds` when its upstream gives up a CALL only after a fixed timeout of its own; the smoke test waits for it before the CALL after a timeout. `citrineos` declares 20 (timeouts.maxCallLengthSeconds). `ocppkit` declares 30, ocpp-kit's default: from ocpp-kit 0.9 a CALL the adapter stopped waiting for keeps its slot until ocpp-kit's own timeout, and the adapter's one hour held every later CALL (the smoke test ran into the job's time limit).
 - The citrineos adapter keeps a station connected when the close of an earlier connection of the station comes after its re-dial; it answered the CSMS's CALLs `not-connected` after a reconnect.
 - Contract 0.9: with `client run --reconnect`, a re-dial that failed may be reported as `connection-failed`, the process kept; `seanlee` reports them, and a failed `reconnect.loop-*` lists the station's connection events.
+- Enums fixtures: the first sample of an action in each direction is varied, so the CSMS's DataTransfer exchanges its enumerated answers too (184, 338 and 615 samples).
+- Smoke checks:
+  - the probes on the host bind a free port and report it, instead of a random one that may be taken;
+  - a successful probe check goes through the known-bug list, so an entry that no longer reproduces fails as stale;
+  - the offline check after the reconnect (a CALLERROR comes back as call-error) runs: a zero wait never looked;
+  - an offline CALL's `ok` must carry the answer the probe gave, and a missing result document fails;
+  - a judged framing case that cannot run (no connection after 15 s, no CALL) fails instead of being recorded.
+- The citrineos adapter reports the close of every connection it reported open, also of an earlier one that closes after the re-dial.
 
 ---
 

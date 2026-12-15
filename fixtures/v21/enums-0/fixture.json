@@ -3143,6 +3143,15 @@
         "data": "quote \" backslash \\ slash / \b\f\n\r\t nul \u0000 bmp é€ astral 😀 json {\"a\":[1,2]}"
       }
     },
+    "dataTransferLongestFromCsmsE0": {
+      "action": "DataTransfer",
+      "from": "csms",
+      "payload": {
+        "vendorId": "org.otfabric.ocpp-interop.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "messageId": "OTFabricMessageId-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+        "data": "quote \" backslash \\ slash / \b\f\n\r\t nul \u0000 bmp é€ astral 😀 json {\"a\":[1,2]}"
+      }
+    },
     "triggerStatusConnectorE0": {
       "action": "TriggerMessage",
       "from": "csms",

@@ -697,6 +697,7 @@ def station(args):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("0.0.0.0", args.port))
+    args.port = srv.getsockname()[1]  # --port 0: a free one
     srv.listen(1)
     srv.settimeout(args.accept_timeout)
     print(json.dumps({"event": "listening", "port": args.port}), flush=True)
@@ -901,6 +902,7 @@ def tls_csms(args):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("0.0.0.0", args.port))
+    args.port = srv.getsockname()[1]  # --port 0: a free one
     srv.listen(4)
     print(json.dumps({"event": "listening", "port": args.port}), flush=True)
     tls11_ok = None
@@ -999,6 +1001,9 @@ def id_checks(conns, who):
     for n, seen in enumerate(conns, 1):
         first = {}
         for mid, action, text, step in seen:
+            # The rule is against the ID of "any other CALL" on the
+            # connection: the same CALL (action and payload) sent again with
+            # its ID is not another CALL, and is not judged.
             if mid in first and first[mid] != (action, text):
                 bad.append(f"connection {n}: {mid} for {first[mid][0]} and {action}")
             first.setdefault(mid, (action, text))
@@ -1025,6 +1030,7 @@ def offline_csms(args):
         lsn = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         lsn.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         lsn.bind(("0.0.0.0", args.port))
+        args.port = lsn.getsockname()[1]  # --port 0: a free one
         lsn.listen(4)
         return lsn
     lsn, conns, delays, t_drop = listen(), [], [], None
@@ -1083,6 +1089,9 @@ def offline_csms(args):
                 finished, grace = True, time.monotonic() + args.grace
             else:
                 conn.send_text(answer_of(mid, step))
+                # What the station may report as answered (smoke.sh answered_step).
+                print(json.dumps({"event": "answered", "n": len(conns), "step": step, "data": f"{step}-answer"}),
+                      flush=True)
         if drop:
             # Lost, not closed: no close frame, and nobody listens for a while.
             try:
@@ -1535,6 +1544,7 @@ def auth_station(args):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("0.0.0.0", args.port))
+    args.port = srv.getsockname()[1]  # --port 0: a free one
     srv.listen(4)
     srv.settimeout(args.accept_timeout)
     ctx = tls_context(args.tls_dir, False) if args.tls_dir else None
@@ -1787,6 +1797,7 @@ def handshake_station(args):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("0.0.0.0", args.port))
+    args.port = srv.getsockname()[1]  # --port 0: a free one
     srv.listen(2)
     srv.settimeout(args.accept_timeout)
     print(json.dumps({"event": "listening", "port": args.port}), flush=True)
@@ -1938,12 +1949,27 @@ def judge_framing(name, expect, reaction, code):
         out(name, None, got)
 
 
+def unavailable(name, expect, why):
+    """A case that could not be run: a failure where the case is judged
+    (close, fail), so that the battery cannot pass without running them."""
+    out(name, False if expect in ("close", "fail") else None, why)
+
+
 def framing_csms(args, connect):
     for name, build, expect in FRAMING_CASES:
-        try:
-            conn = connect()
-        except (TimeoutError, Closed, OSError) as e:
-            out(name, None, f"could not connect: {e}")
+        # A CSMS may hold the identity for a moment after the previous
+        # case's connection ended without a close handshake.
+        conn, err, until = None, None, time.monotonic() + 15
+        while conn is None:
+            try:
+                conn = connect()
+            except (TimeoutError, Closed, OSError) as e:
+                err = e
+                if time.monotonic() >= until:
+                    break
+                time.sleep(1)
+        if conn is None:
+            unavailable(name, expect, f"could not connect within 15 s: {err}")
             continue
         try:
             conn.sock.sendall(build(True))
@@ -1964,14 +1990,17 @@ def framing_station(args):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     srv.bind(("0.0.0.0", args.port))
+    args.port = srv.getsockname()[1]  # --port 0: a free one
     srv.listen(4)
     srv.settimeout(args.accept_timeout)
     print(json.dumps({"event": "listening", "port": args.port}), flush=True)
-    for name, build, expect in FRAMING_CASES:
+    for i, (name, build, expect) in enumerate(FRAMING_CASES):
         try:
             sock, _ = srv.accept()
         except socket.timeout:
-            out(name, None, "no connection from the station")
+            # This case and the ones after it cannot run.
+            for left, _, left_expect in FRAMING_CASES[i:]:
+                unavailable(left, left_expect, "no connection from the station")
             break
         sock.settimeout(TIMEOUT)
         try:
@@ -1984,8 +2013,8 @@ def framing_station(args):
                     break
             sock.sendall(build(False))
             reaction, code = peer_reaction(conn)
-        except (TimeoutError, Closed, OSError) as e:
-            out(name, None, f"no CALL from the station ({type(e).__name__})")
+        except (TimeoutError, Closed, OSError, ValueError, IndexError, TypeError) as e:
+            unavailable(name, expect, f"no CALL from the station ({type(e).__name__})")
             sock.close()
             continue
         judge_framing(name, expect, reaction, code)

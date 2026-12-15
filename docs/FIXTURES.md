@@ -511,8 +511,8 @@ them from the baseline and the OCA schemas of the version:
   requires, send nothing else until it is accepted.
 
 The values are valid for the schema and carry no meaning beyond it: an
-`enums` sample is not a charging scenario. Counts: 180 samples in 1.6, 334
-in 2.0.1 and 611 in 2.1, over the fixtures of the version. With them, every
+`enums` sample is not a charging scenario. Counts: 184 samples in 1.6, 338
+in 2.0.1 and 615 in 2.1, over the fixtures of the version. With them, every
 value of every request enumeration is exchanged, and every value of every
 response enumeration but those of the fields a derivation decides
 (COVERAGE.md). They validate against the OCA schemas

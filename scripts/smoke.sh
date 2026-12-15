@@ -940,11 +940,21 @@ client_ca_rollover() {
 # server's call answers not-connected (contract); a CALLERROR comes back as
 # call-error with its code; CALL IDs (in ws-probe); the station reconnects.
 ms_now() { python3 -c 'import time; print(int(time.time() * 1000))'; }
-saw_step() { grep -F '"event": "call"' "$1" | jq -e --arg s "$2" --argjson n "${3:-1}" 'select(.step == $s and .n >= $n)' >/dev/null 2>&1; }
+# answered_step <probe output> <step> <result document>: the probe answered
+# a CALL of the step, and the result carries that answer (its data).
+answered_step() {
+    grep -F '"event": "answered"' "$1" | jq -e --arg s "$2" 'select(.step == $s)' >/dev/null 2>&1 \
+        && jq -e --arg d "$2-answer" '.response.data == $d' <<<"$3" >/dev/null 2>&1
+}
+# result_doc <result>: a result document of call (ok true or false).
+result_doc() { jq -e '.ok | type == "boolean"' <<<"$1" >/dev/null 2>&1; }
+# wait_conn <probe output> <n> [seconds, default 60]: connection n reached the
+# probe within the time; with 0, whether it has now (one check).
 wait_conn() {
-    local i
-    for i in $(seq 1 "$(( ${3:-60} * 5 ))"); do
-        jq -e --argjson n "$2" 'select(.event == "connected" and .n == $n)' "$1" >/dev/null 2>&1 && return 0; sleep 0.2
+    local i n=$(( ${3:-60} * 5 ))
+    for i in $(seq 0 "${n}"); do
+        jq -e --argjson n "$2" 'select(.event == "connected" and .n == $n)' "$1" >/dev/null 2>&1 && return 0
+        [[ "${i}" -lt "${n}" ]] && sleep 0.2
     done
     return 1
 }
@@ -955,8 +965,10 @@ offline_call() {
     t0=$(ms_now); r=$(dt_call "${c}" "${step}" "${ms}" "$@"); t=$(( $(ms_now) - t0 ))
     if [[ "${t}" -gt $((ms + 3000)) ]]; then
         verdict "${id}" "${label}: returns within its timeout" "${t} ms for a timeout of ${ms} ms: ${r:0:200}"
-    elif jq -e '.ok == true' <<<"${r}" >/dev/null 2>&1 && ! saw_step "${o}" "${step}"; then
-        verdict "${id}" "${label}: reports only answers the peer gave" "ok, but the peer never received ${step}: ${r:0:200}"
+    elif ! result_doc "${r}"; then
+        verdict "${id}" "${label}: returns a result document" "no result document after ${t} ms: ${r:0:200}"
+    elif jq -e '.ok == true' <<<"${r}" >/dev/null 2>&1 && ! answered_step "${o}" "${step}" "${r}"; then
+        verdict "${id}" "${label}: reports only answers the peer gave" "ok, but the peer never answered ${step} with it: ${r:0:200}"
     else
         ok "${label}: $(jq -r 'if .ok then "answered" else "error " + (.error.code // "?") end' <<<"${r}" 2>/dev/null) after ${t} ms"
     fi
@@ -967,9 +979,9 @@ offline_checks() {
     sub=$(jq -rn --arg v "${V}" '{"1.6": "ocpp1.6", "2.0.1": "ocpp2.0.1", "2.1": "ocpp2.1"}[$v]')
     if has_role client && jq -e --arg v "${V}" '.versions[$v].client.reconnect == true and (.versions[$v].client.sends | index("DataTransfer"))' <<<"${caps}" >/dev/null 2>&1; then
         out="${WORK}/offline-${VDIR}-station.jsonl"; sta="offsta-${RUN_ID}"; f="${WORK}/offline-$$"
-        port=$((20000 + RANDOM % 20000))
+        port=0
         python3 "${ROOT}/scripts/ws-probe.py" offline-csms --port "${port}" --subprotocol "${sub}" --version "${V}" --total 200 >"${out}" 2>&1 & pid=$!
-        sleep 0.5
+        port=$(probe_port "${out}" "${pid}")
         start "${sta}" "${ADAPTER}" --add-host host.docker.internal:host-gateway -- client run --version "${V}" \
             --url "ws://host.docker.internal:${port}/ocpp" --reconnect
         if wait_ready "${sta}" && wait_conn "${out}" 1; then
@@ -987,8 +999,10 @@ offline_checks() {
                     "client run --reconnect did not connect again within 120 s"
                 wait "${qp[@]}"
                 for q in 1 2 3; do
-                    if jq -e '.ok == true' "${f}.${q}" >/dev/null 2>&1 && ! saw_step "${out}" "queued-${q}"; then
-                        verdict "${VDIR}.offline.station.queued" "offline (station): reports only answers the peer gave" "queued-${q}: ok, but the peer never received it"
+                    if ! result_doc "$(cat "${f}.${q}")"; then
+                        verdict "${VDIR}.offline.station.queued" "offline (station): returns a result document" "queued-${q}: $(head -c 200 "${f}.${q}")"
+                    elif jq -e '.ok == true' "${f}.${q}" >/dev/null 2>&1 && ! answered_step "${out}" "queued-${q}" "$(cat "${f}.${q}")"; then
+                        verdict "${VDIR}.offline.station.queued" "offline (station): reports only answers the peer gave" "queued-${q}: ok, but the peer never answered it with that"
                     fi
                     log "${CHECK_PREFIX}recorded: offline (station): queued-${q}: $(jq -c '{ok, error: .error.code, ms: .elapsedMs}' "${f}.${q}" 2>/dev/null)"
                 done
@@ -1114,7 +1128,7 @@ error_checks() {
     fi
     if has_role client && jq -e --arg v "${V}" '.versions[$v].client.sends | index("DataTransfer")' <<<"${caps}" >/dev/null 2>&1; then
         out="${WORK}/errors-${VDIR}-station.jsonl"
-        port=$((20000 + RANDOM % 20000))
+        port=0
         # A station that re-dials lets the probe go on with the next case on
         # a new connection after one that closed; without it the cases left
         # are reported as not run.
@@ -1122,7 +1136,7 @@ error_checks() {
         if jq -e --arg v "${V}" '.versions[$v].client.reconnect == true' <<<"${caps}" >/dev/null 2>&1; then recon=(--reconnect); rwait=150; fi
         python3 "${ROOT}/scripts/ws-probe.py" station --port "${port}" --mode errors --version "${V}" --accept-timeout 30 \
             --reconnect-wait "${rwait}" --subprotocol "${sub}" >"${out}" 2>&1 & pid=$!
-        sleep 0.5
+        port=$(probe_port "${out}" "${pid}")
         start "${sta}" "${ADAPTER}" --add-host host.docker.internal:host-gateway -- client run --version "${V}" \
             --url "ws://host.docker.internal:${port}/ocpp" ${recon[@]+"${recon[@]}"}
         if wait_ready "${sta}" && wait_line "${out}" 'select(.event == "connected")'; then
@@ -1140,11 +1154,11 @@ error_checks() {
 # ---- auth: HTTP Basic authentication edges (profiles 1 and 2) ----
 auth_station_case() {  # auth_station_case <label> <id> <respond> <want: jq on the handshake line> <client flags...>
     local label="$1" id="$2" respond="$3" want="$4" port out pid doc code; shift 4
-    out="${WORK}/auth-${VDIR}-$$.jsonl"; port=$((20000 + RANDOM % 20000))
+    out="${WORK}/auth-${VDIR}-$$.jsonl"; port=0
     python3 "${ROOT}/scripts/ws-probe.py" auth-station --port "${port}" --version "${V}" --respond "${respond}" --accept-timeout 20 \
         --subprotocol "$(jq -rn --arg v "${V}" '{"1.6": "ocpp1.6", "2.0.1": "ocpp2.0.1", "2.1": "ocpp2.1"}[$v]')" \
         ${AUTH_PASSWORD:+--password "${AUTH_PASSWORD}"} >"${out}" 2>&1 & pid=$!
-    sleep 0.5
+    port=$(probe_port "${out}" "${pid}")
     doc=$(run_client "${ADAPTER}" --add-host host.docker.internal:host-gateway -- Heartbeat --version "${V}" \
         --url "ws://host.docker.internal:${port}/ocpp" --connect-timeout-ms 5000 "$@"); code=$?
     wait "${pid}"
@@ -1227,9 +1241,9 @@ handshake_checks() {
     # Framing and the close handshake, from the probe as the CSMS: one
     # client Heartbeat per case, at the newest client version only.
     if [[ "${V}" == "$(jq -r '[.versions | to_entries[] | select(.value.client.supported) | .key] | last // ""' <<<"${caps}")" ]]; then
-        port=$((20000 + RANDOM % 20000)); out="${WORK}/framing-${VDIR}-station.jsonl"
+        port=0; out="${WORK}/framing-${VDIR}-station.jsonl"
         python3 "${ROOT}/scripts/ws-probe.py" framing-station --port "${port}" --subprotocol "${sub}" >"${out}" 2>&1 & pid=$!
-        sleep 0.5
+        port=$(probe_port "${out}" "${pid}")
         local n
         for n in $(seq 1 16); do
             run_client "${ADAPTER}" --add-host host.docker.internal:host-gateway -- Heartbeat --version "${V}" \
@@ -1240,10 +1254,10 @@ handshake_checks() {
         probe_verdicts "${VDIR}.framing.station" "framing (station):" < <(grep '"check"' "${out}")
     fi
     for r in ok wrong-accept no-upgrade other-subprotocol status-200 no-subprotocol status-302; do
-        port=$((20000 + RANDOM % 20000)); out="${WORK}/handshake-${VDIR}-station-${r}.jsonl"
+        port=0; out="${WORK}/handshake-${VDIR}-station-${r}.jsonl"
         python3 "${ROOT}/scripts/ws-probe.py" handshake-station --port "${port}" --subprotocol "${sub}" --version "${V}" \
             --identity "${STATION}" --respond "${r}" >"${out}" 2>&1 & pid=$!
-        sleep 0.5
+        port=$(probe_port "${out}" "${pid}")
         doc=$(run_client "${ADAPTER}" --add-host host.docker.internal:host-gateway -- Heartbeat --version "${V}" \
             --url "ws://host.docker.internal:${port}/ocpp" --connect-timeout-ms 5000 ${sflags[@]+"${sflags[@]}"}); code=$?
         wait "${pid}"
@@ -1281,13 +1295,13 @@ rotation_checks() {
             && make_pki "${dir}/ec" ec "${STATION}" "tls-${RUN_ID}" localhost 127.0.0.1 host.docker.internal; } || { fail "rotation: cannot generate the TLS material"; return 0; }
     fi
     out="${WORK}/rotation-${VDIR}.jsonl"
-    port=$((20000 + RANDOM % 20000))
+    port=0
     python3 "${ROOT}/scripts/ws-probe.py" tls-csms --port "${port}" --version "${V}" \
         --subprotocol "$(jq -rn --arg v "${V}" '{"1.6": "ocpp1.6", "2.0.1": "ocpp2.0.1", "2.1": "ocpp2.1"}[$v]')" \
         --phase "initial:${dir}/rsa/server:ok" --phase "expired:${dir}/rsa/expired:refused" \
         --phase "untrusted:${dir}/rsa/rogue-server:refused" --phase "tls11:${dir}/rsa/server:refused:tls11" \
         --phase "rotated:${dir}/rsa/rotated:ok" --phase "rollover:${dir}/rsa/rollover:ok" >"${out}" 2>&1 & pid=$!
-    sleep 0.5
+    port=$(probe_port "${out}" "${pid}")
     start "${sta}" "${ADAPTER}" -v "${WORK}/tls:/tls:ro" --add-host host.docker.internal:host-gateway -- client run --version "${V}" \
         --url "wss://host.docker.internal:${port}/ocpp" --security-profile 2 --tls-dir "/tls/${VDIR}/rsa/station-rollover" --reconnect
     wait "${pid}"
@@ -1388,6 +1402,21 @@ compression_checks() {
 # permessage-deflate negotiation and the 128 KiB message, with raw frames
 # from scripts/ws-probe.py on the host ----
 
+# probe_port <probe output> <probe pid>: the port the probe listens on
+# (started with --port 0, it binds a free one and reports it); 0 if it did
+# not start, with its output logged.
+probe_port() {
+    local i p
+    for i in $(seq 1 100); do
+        p=$(jq -r 'select(.event == "listening") | .port' "$1" 2>/dev/null | sed -n 1p)
+        [[ -n "${p}" ]] && { echo "${p}"; return 0; }
+        kill -0 "$2" 2>/dev/null || break
+        sleep 0.1
+    done
+    log "the probe did not start: $(head -c 400 "$1" | tr '\n' ' ')"
+    echo 0
+}
+
 # probe_verdicts <id prefix> <label prefix>: the probe's JSON lines on stdin
 # as checks; "ok": null is recorded, not judged.
 probe_verdicts() {
@@ -1398,7 +1427,8 @@ probe_verdicts() {
         okv=$(jq -r '.ok' <<<"${line}"); detail=$(jq -r '.detail' <<<"${line}")
         n=$((n + 1))
         case "${okv}" in
-            true) ok "$2 ${check}${detail:+ (${detail})}" ;;
+            # Through verdict: a listed known bug that passes is stale.
+            true) verdict "$1.${check}" "$2 ${check}${detail:+ (${detail})}" "" ;;
             false) verdict "$1.${check}" "$2 ${check}" "${detail:-failed}" ;;
             *) log "${CHECK_PREFIX}recorded: $2 ${check}: ${detail}" ;;
         esac
@@ -1431,10 +1461,10 @@ ws_checks() {
         case "${mode}" in
             ext-unknown|no-context-takeover) has_feature compression || continue; cflags=(--compression) ;;
         esac
-        port=$((20000 + RANDOM % 20000)); out="${WORK}/ws-probe-${VDIR}-${mode}.jsonl"
+        port=0; out="${WORK}/ws-probe-${VDIR}-${mode}.jsonl"
         python3 "${ROOT}/scripts/ws-probe.py" station --port "${port}" --subprotocol "${sub}" --mode "${mode}" --accept-timeout 30 \
             ${flags[@]+"${flags[@]}"} >"${out}" 2>&1 & pid=$!
-        sleep 0.5
+        port=$(probe_port "${out}" "${pid}")
         if [[ "${mode}" == ping || "${mode}" == no-context-takeover ]]; then
             start "${sta}" "${ADAPTER}" --add-host host.docker.internal:host-gateway -- client run --version "${V}" \
                 --url "ws://host.docker.internal:${port}/ocpp" ${cflags[@]+"${cflags[@]}"}
@@ -1543,10 +1573,10 @@ ordering_checks() {
     fi
     if has_role client && jq -e --arg v "${V}" '.versions[$v].client.sends | index("DataTransfer")' <<<"${caps}" >/dev/null 2>&1; then
         out="${WORK}/ordering-${VDIR}-station.jsonl"
-        port=$((20000 + RANDOM % 20000))
+        port=0
         python3 "${ROOT}/scripts/ws-probe.py" station --port "${port}" --mode ordering --version "${V}" --accept-timeout 30 \
             --subprotocol "$(jq -rn --arg v "${V}" '{"1.6": "ocpp1.6", "2.0.1": "ocpp2.0.1", "2.1": "ocpp2.1"}[$v]')" >"${out}" 2>&1 & pid=$!
-        sleep 0.5
+        port=$(probe_port "${out}" "${pid}")
         start "${sta}" "${ADAPTER}" --add-host host.docker.internal:host-gateway -- client run --version "${V}" \
             --url "ws://host.docker.internal:${port}/ocpp"
         if wait_ready "${sta}" && wait_line "${out}" 'select(.event == "connected")'; then

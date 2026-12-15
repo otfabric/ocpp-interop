@@ -221,6 +221,7 @@ class Csms {
     this.runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocpp-interop-citrineos-'));
     this.open = new Map(); // station -> {remote, compression}
     this.handshakes = new Map(); // station -> {remote, compression} of the connection being set up
+    this.reported = new WeakSet(); // the WebSockets whose connection-opened was reported and not yet their close
     this.received = new Map(); // `${station} ${messageId}` -> action of a CALL from the station
     this.sent = new Map(); // `${station} ${messageId}` -> pending CSMS CALL
     this.pending = new Map(); // callback token -> pending CSMS CALL
@@ -400,6 +401,7 @@ class Csms {
         const handshake = this.handshakes.get(station) ?? { remote: null, compression: null };
         this.handshakes.delete(station);
         this.open.set(station, handshake);
+        if (handshake.ws) this.reported.add(handshake.ws);
         event('connection-opened', station, { subprotocol: protocol ?? null, remote: handshake.remote, compression: handshake.compression });
       }
       return registered;
@@ -411,13 +413,18 @@ class Csms {
       try {
         return await handleClose(identifier, ws, code, reason, ...rest);
       } finally {
-        // Only the connection that is open: the close of an earlier one
-        // (a re-dial before CitrineOS noticed it gone) leaves the new one.
+        // Every connection reported open reports its close. Only that of the
+        // current one ends the station's registration and its pending calls:
+        // the close of an earlier one (a re-dial before CitrineOS noticed it
+        // gone) leaves the new one.
         const current = this.open.get(station);
-        if (current && (!current.ws || current.ws === ws) && this.open.delete(station)) {
+        const isCurrent = current && (!current.ws || current.ws === ws);
+        const known = this.reported.delete(ws);
+        if (isCurrent) this.open.delete(station);
+        if (known || isCurrent) {
           event('connection-closed', station, { code: Number.isInteger(code) ? code : null, reason: reason ? String(reason) : '' });
-          this.failPending(station, 'connection-lost', 'the connection closed while waiting');
         }
+        if (isCurrent) this.failPending(station, 'connection-lost', 'the connection closed while waiting');
       }
     };
     const onMessage = router.onMessage.bind(router);

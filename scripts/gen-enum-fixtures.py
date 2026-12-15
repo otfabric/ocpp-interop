@@ -14,8 +14,8 @@ that), and with enumerations set:
   version; there are R fixtures, enums-0 to enums-<R-1>.
 - In enums-<r>, every enumeration of every fixed answer has its value r
   (modulo its size), so that every response value is in one of them.
-- For each action, n is the size of its largest enumeration (request or
-  fixed answer). Variant i (0 <= i < n) of the action's first sample
+- For each action and direction, n is the size of its largest enumeration (request or
+  fixed answer). Variant i (0 <= i < n) of the first sample of the action in that direction
   has every request enumeration at its value i (modulo its size); it is the
   sample <name>E<i> of enums-<i mod R>. Every request value is in one
   variant, and every enums-<r> with r < n has a sample of the action, so the
@@ -136,9 +136,11 @@ def main(argv):
                                                 if "derived" not in answer or p[0] not in gen_full.DERIVED_KEYS]
     R = max([len(v) for ps in answer_paths.values() for _, v in ps] or [1])
 
-    first = {}  # action -> (name, sample): the first full sample of the action
+    # (action, from) -> (name, sample): the first full sample of the action
+    # in each direction (DataTransfer goes both ways).
+    first = {}
     for name, sample in full["samples"].items():
-        first.setdefault(sample["action"], (name, sample))
+        first.setdefault((sample["action"], sample["from"]), (name, sample))
 
     fixtures = []
     for r in range(R):
@@ -156,7 +158,7 @@ def main(argv):
         fixtures.append(fx)
 
     boot = []
-    for action, (name, sample) in first.items():
+    for (action, _), (name, sample) in first.items():
         req = paths_of(action, "request")
         receiver = "csms" if sample["from"] == "station" else "station"
         resp = answer_paths.get((receiver, action), [])
