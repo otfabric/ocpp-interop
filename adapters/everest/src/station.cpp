@@ -643,8 +643,9 @@ private:
         } catch (const std::exception& e) {
             // ChargePoint answers what its queue cannot read with this code
             // (GenericError in 1.6, RpcFrameworkError in 2.x) and message id
-            // "-1"; the adapter answers a CALL it can identify, with its id.
-            answer_unknown(text, settings.version == "1.6" ? "GenericError" : "RpcFrameworkError", e.what());
+            // "-1"; the adapter answers a CALL it can identify with its id,
+            // and anything else as ChargePoint does, with "-1".
+            answer_unknown(text, settings.version == "1.6" ? "GenericError" : "RpcFrameworkError", e.what(), true);
             return;
         }
         if (message.messageTypeId != ocpp::MessageTypeId::CALL) {
@@ -703,15 +704,25 @@ private:
         queue->push_call_result(frame);
     }
 
-    void answer_unknown(const std::string& text, const std::string& code, const std::string& description) {
+    // Answers a frame libocpp's queue could not read: a CALL the adapter can
+    // identify with its message id; anything else, with otherwise_minus1,
+    // with message id "-1", as ChargePoint::message_callback (v16
+    // ChargePointImpl and v2 ChargePoint) answers every frame its queue
+    // throws on, JSON or not.
+    void answer_unknown(const std::string& text, const std::string& code, const std::string& description,
+                        bool otherwise_minus1 = false) {
         try {
             const auto frame = json::parse(text);
             if (frame.is_array() && frame.size() == 4 && frame[0] == 2 && frame[1].is_string() &&
                 frame[1].get<std::string>().size() <= 36) {
                 send_call_error(frame[1].get<std::string>(), code, description);
+                return;
             }
         } catch (const std::exception&) {
-            // Not JSON: the tracker reported it.
+            // Not JSON (the tracker reported it): answered below.
+        }
+        if (otherwise_minus1) {
+            send_call_error("-1", code, description);
         }
     }
 };
