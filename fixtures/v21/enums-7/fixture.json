@@ -1392,10 +1392,10 @@
                 "phase": "L1-L2",
                 "location": "Cable",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-180",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTE4MA==",
                   "signingMethod": "signingMethod-411",
                   "encodingMethod": "encodingMethod-710",
-                  "publicKey": "publicKey-551"
+                  "publicKey": "cHVibGljS2V5LTU1MQ=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-533",
@@ -1557,10 +1557,10 @@
                 "phase": "L2-L3",
                 "location": "Body",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-180",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTE4MA==",
                   "signingMethod": "signingMethod-411",
                   "encodingMethod": "encodingMethod-710",
-                  "publicKey": "publicKey-551"
+                  "publicKey": "cHVibGljS2V5LTU1MQ=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-533",
@@ -1722,10 +1722,10 @@
                 "phase": "L3-L1",
                 "location": "Upstream",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-180",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTE4MA==",
                   "signingMethod": "signingMethod-411",
                   "encodingMethod": "encodingMethod-710",
-                  "publicKey": "publicKey-551"
+                  "publicKey": "cHVibGljS2V5LTU1MQ=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-533",
@@ -1887,10 +1887,10 @@
                 "phase": "L1",
                 "location": "Outlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-180",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTE4MA==",
                   "signingMethod": "signingMethod-411",
                   "encodingMethod": "encodingMethod-710",
-                  "publicKey": "publicKey-551"
+                  "publicKey": "cHVibGljS2V5LTU1MQ=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-533",
@@ -2052,10 +2052,10 @@
                 "phase": "L2",
                 "location": "Inlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-180",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTE4MA==",
                   "signingMethod": "signingMethod-411",
                   "encodingMethod": "encodingMethod-710",
-                  "publicKey": "publicKey-551"
+                  "publicKey": "cHVibGljS2V5LTU1MQ=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-533",
@@ -2094,10 +2094,10 @@
                   "multiplier": -3
                 },
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2111,10 +2111,10 @@
                 "phase": "L1-L2",
                 "location": "Cable",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2128,10 +2128,10 @@
                 "context": "Trigger",
                 "location": "Cable",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2145,10 +2145,10 @@
                 "phase": "L1-L2",
                 "location": "Cable",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2180,10 +2180,10 @@
                 "phase": "L1-L2",
                 "location": "Cable",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-171",
@@ -2215,10 +2215,10 @@
                   "multiplier": -3
                 },
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2232,10 +2232,10 @@
                 "phase": "L2-L3",
                 "location": "Body",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2249,10 +2249,10 @@
                 "context": "Other",
                 "location": "Body",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2266,10 +2266,10 @@
                 "phase": "L2-L3",
                 "location": "Body",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2301,10 +2301,10 @@
                 "phase": "L2-L3",
                 "location": "Body",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-171",
@@ -2336,10 +2336,10 @@
                   "multiplier": -3
                 },
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2353,10 +2353,10 @@
                 "phase": "L3-L1",
                 "location": "Upstream",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2370,10 +2370,10 @@
                 "context": "Transaction.Begin",
                 "location": "Upstream",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2387,10 +2387,10 @@
                 "phase": "L3-L1",
                 "location": "Upstream",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2422,10 +2422,10 @@
                 "phase": "L3-L1",
                 "location": "Upstream",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-171",
@@ -2457,10 +2457,10 @@
                   "multiplier": -3
                 },
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2474,10 +2474,10 @@
                 "phase": "L1",
                 "location": "Outlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2491,10 +2491,10 @@
                 "context": "Interruption.Begin",
                 "location": "Outlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2508,10 +2508,10 @@
                 "phase": "L1",
                 "location": "Outlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2543,10 +2543,10 @@
                 "phase": "L1",
                 "location": "Outlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-171",
@@ -2578,10 +2578,10 @@
                   "multiplier": -3
                 },
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2595,10 +2595,10 @@
                 "phase": "L2",
                 "location": "Inlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2612,10 +2612,10 @@
                 "context": "Sample.Clock",
                 "location": "Inlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2629,10 +2629,10 @@
                 "phase": "L2",
                 "location": "Inlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 }
               },
               {
@@ -2664,10 +2664,10 @@
                 "phase": "L2",
                 "location": "Inlet",
                 "signedMeterValue": {
-                  "signedMeterData": "signedMeterData-743",
+                  "signedMeterData": "c2lnbmVkTWV0ZXJEYXRhLTc0Mw==",
                   "signingMethod": "signingMethod-925",
                   "encodingMethod": "encodingMethod-599",
-                  "publicKey": "publicKey-452"
+                  "publicKey": "cHVibGljS2V5LTQ1Mg=="
                 },
                 "unitOfMeasure": {
                   "unit": "unit-171",
@@ -2747,16 +2747,16 @@
         }
       }
     },
-    "triggerStatusEvse0E7": {
+    "triggerStatusConnectorE7": {
       "action": "TriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "SignV2G20Certificate",
         "evse": {
-          "id": 0,
-          "connectorId": 7
+          "id": 2147483647,
+          "connectorId": 2147483647
         },
-        "customTrigger": "customTrigger-256"
+        "customTrigger": "customTrigger-704"
       }
     },
     "notifyDERAlarmE7": {
@@ -3172,7 +3172,7 @@
               "minChargingRate": 12.5,
               "powerTolerance": 12.5,
               "signatureId": 7,
-              "digestValue": "digestValue-977",
+              "digestValue": "ZGlnZXN0VmFsdWUtOTc3",
               "useLocalTime": true,
               "chargingSchedulePeriod": [
                 {
@@ -3335,7 +3335,7 @@
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
           "dynUpdateTime": "2026-01-02T03:04:05Z",
-          "priceScheduleSignature": "priceScheduleSignature-364"
+          "priceScheduleSignature": "cHJpY2VTY2hlZHVsZVNpZ25hdHVyZS0zNjQ="
         }
       }
     },
@@ -3397,7 +3397,7 @@
               "minChargingRate": 12.5,
               "powerTolerance": 12.5,
               "signatureId": 7,
-              "digestValue": "digestValue-772",
+              "digestValue": "ZGlnZXN0VmFsdWUtNzcy",
               "useLocalTime": true,
               "randomizedDelay": 7,
               "salesTariff": {
@@ -3530,7 +3530,7 @@
           "invalidAfterOfflineDuration": true,
           "dynUpdateInterval": 7,
           "dynUpdateTime": "2026-01-02T03:04:05Z",
-          "priceScheduleSignature": "priceScheduleSignature-237"
+          "priceScheduleSignature": "cHJpY2VTY2hlZHVsZVNpZ25hdHVyZS0yMzc="
         }
       }
     },
@@ -4041,7 +4041,7 @@
             "minChargingRate": 12.5,
             "powerTolerance": 12.5,
             "signatureId": 7,
-            "digestValue": "digestValue-363",
+            "digestValue": "ZGlnZXN0VmFsdWUtMzYz",
             "useLocalTime": true,
             "randomizedDelay": 7,
             "salesTariff": {
@@ -4522,7 +4522,7 @@
           "minChargingRate": 12.5,
           "powerTolerance": 12.5,
           "signatureId": 7,
-          "digestValue": "digestValue-325",
+          "digestValue": "ZGlnZXN0VmFsdWUtMzI1",
           "useLocalTime": true,
           "randomizedDelay": 7,
           "salesTariff": {
@@ -4726,7 +4726,7 @@
                 "minChargingRate": 12.5,
                 "powerTolerance": 12.5,
                 "signatureId": 7,
-                "digestValue": "digestValue-590",
+                "digestValue": "ZGlnZXN0VmFsdWUtNTkw",
                 "useLocalTime": true,
                 "randomizedDelay": 7,
                 "salesTariff": {
@@ -4859,7 +4859,7 @@
             "invalidAfterOfflineDuration": true,
             "dynUpdateInterval": 7,
             "dynUpdateTime": "2026-01-02T03:04:05Z",
-            "priceScheduleSignature": "priceScheduleSignature-388"
+            "priceScheduleSignature": "cHJpY2VTY2hlZHVsZVNpZ25hdHVyZS0zODg="
           }
         ],
         "tbc": true

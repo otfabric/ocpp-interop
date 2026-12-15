@@ -157,16 +157,17 @@ length (`signedMeterData` 2500 characters in 2.0.1, 32768 in 2.1). In 2.1
 `numberOfPhasesUsed` 0 and a `transactionLimit` at the bounds of `maxSoC`.
 Timestamps carry fractional seconds. Smart charging has edge samples
 too: `setChargingProfileTx` (a TxProfile for a transaction, profile id
-2147483647, `validFrom` and `validTo`, a `minChargingRate`, 48 periods in
+2147483647, in 2.x `validFrom` and `validTo`, a `minChargingRate`, 48 periods in
 1.6 and 1024 in 2.x, the schema's maximum, with a limit of 0 and with one
 and three phases; in 2.x three schedules, the maximum),
 `setChargingProfileRecurring` (the station maximum, Weekly in 1.6 and
 Daily in 2.x, stack level 2147483647, in amperes, 0.1 A in 1.6, the
 schema's `multipleOf`), `setChargingProfileRelative` (a relative
-TxDefaultProfile without `startSchedule`), `clearChargingProfileAll` (no
+TxDefaultProfile without `startSchedule`), in 1.6 `clearChargingProfileAll` (no
 criteria), `clearChargingProfileCriteria` (EVSE or connector 0, purpose
 and stack level), `getCompositeScheduleEdges` (EVSE or connector 0, a week,
-no rate unit) and, in 2.x, `getChargingProfilesEdges` (request id 0, all
+no rate unit) and, in 2.x, `getChargingProfilesEdges` (request id 0, three
+profile ids) and `getChargingProfilesCriteriaEdges` (stack level 0 and all
 four `chargingLimitSource`s, the maximum). In 2.1 the periods also reach
 the schema's bounds: `numberPhases` 0 and 3, `phaseToUse` 0 to 3,
 discharge limits of 0 and below, V2X curves of 20 points, `limitAtSoC` at
@@ -207,9 +208,9 @@ it), `dataTransferMinimal` (only a `vendorId` of one character) and, in
 2.x, where `data` is untyped, `dataTransferObject` (nested, with every
 JSON type, -2147483647, 1.5e300 and empty containers),
 `dataTransferArray`, `dataTransferNumber` (0) and `dataTransferNull`
-(`data` null, which the full fixture keeps). TriggerMessage: connector or
-EVSE 0 (`triggerStatusConnector0`, `extendedTriggerStatusConnector0`,
-`triggerStatusEvse0`), ids 2147483647 (`triggerMeterValuesHighest`,
+(`data` null, which the full fixture keeps). TriggerMessage: in 1.6 a status
+notification of every connector (`triggerStatusAll`,
+`extendedTriggerStatusAll`: no `connectorId`), ids 2147483647 (`triggerMeterValuesHighest`,
 `triggerStatusConnector`), an EVSE without a connector
 (`triggerMeterValuesEvse`) and in 2.1 `triggerCustom` (CustomTrigger with
 a `customTrigger` of 50 characters). Remote start and stop: in 1.6
@@ -342,6 +343,35 @@ profile 1 and 2 scenarios can run, and must never be used anywhere else.
 They have 16 to 20 characters: Java-OCA-OCPP's 1.6 server accepts Basic
 passwords of 16 to 20 bytes only.
 
+## Rules of the specification text
+
+The OCA JSON schemas do not express every rule of the specification on a
+request. A sample that breaks one tests a peer on a message the
+specification does not allow, so a refusal would be the right answer, and
+the test would judge a correct peer wrong. Every request sample keeps them,
+and [scripts/validate-fixtures.py](../scripts/validate-fixtures.py)
+(`spec_errors`, run by `make validate`) checks them:
+
+| Version | Rule | Source |
+|---|---|---|
+| 1.6 | `connectorId` of TriggerMessage and ExtendedTriggerMessage, when present, is > 0 | OCPP 1.6 §6.51; Security Whitepaper, ExtendedTriggerMessage |
+| 1.6 | `transactionId` only on a TxProfile | OCPP 1.6 §7.8 |
+| 1.6 | no `validFrom` or `validTo` on a TxProfile | OCPP 1.6 §7.8 |
+| 1.6 | the `chargingProfile` of RemoteStartTransaction is a TxProfile | OCPP 1.6 §6.33 |
+| 2.x | ClearChargingProfile has `chargingProfileId` or criteria (`stackLevel`, `evseId`, `chargingProfilePurpose`) | Part 2 K10.FR.02 |
+| 2.x | GetChargingProfiles has `chargingProfileId`s or one of `stackLevel`, `chargingLimitSource`, `chargingProfilePurpose` | Part 2 K09.FR.03 |
+| 2.x | a TriggerMessage of StatusNotification with an `evse` gives its `connectorId` | Part 2 F06.FR.13 |
+| 2.x | an EVSE `id` is > 0 | the description of EVSEType in the schemas |
+| 2.0.1 | `limit` and `minChargingRate` of a schedule have at most one digit fraction | the descriptions in the 2.0.1 schemas |
+| 2.x | fields the schemas describe as Base64 (`signature`, `publicKey`, `signedMeterData`, `exiRequest`, `exiResponse`, `ocspResult`, in 2.1 `digestValue`, `priceScheduleSignature`) are Base64 | the descriptions in the schemas |
+
+Two choices are ours, not the specification's. K10.FR.02 and K09.FR.03
+say "either ... or" and can be read as exclusive or not: a sample sends one
+of the two, valid under either reading, and the full and enums generators
+keep the one the baseline sample gives. A StatusNotification trigger with
+an EVSE but no connector is left out of 2.x rather than given a connector
+that changes what it tests; `triggerStatusConnector` covers a connector.
+
 ## Full fixtures
 
 `fixtures/v16/full`, `fixtures/v201/full` and `fixtures/v21/full` are the
@@ -364,7 +394,13 @@ field's path, so that different fields exercise different values), an
 integer within its bounds, a decimal with a fraction (a multiple of
 `multipleOf` where the schema has one), `true`, a list of `minItems` items
 (at least one), a JSON object for a field without a type (2.x DataTransfer
-`data`). `customData`, vendor-specific, is left out. A derived idTokens answer
+`data`), Base64 for a field the schema describes as Base64. Of a list the
+baseline gives, the first eight items are completed and only the first gets
+strings at their `maxLength`; the others are kept as given, so that a sample
+at a list's edge length (1024 schedule periods, ten signed meter values)
+stays well within the 128 KiB that a `docker exec` argument may have. The
+rules of the specification text (above) are kept. `customData`,
+vendor-specific, is left out. A derived idTokens answer
 (Authorize, 1.6 StartTransaction) gets a payload with every field but
 `idTagInfo`/`idTokenInfo`, which the derivation decides; the other derived
 answers are left as they are. The
@@ -386,7 +422,10 @@ done
 
 To regenerate one after a change of the baseline (the OCA schema directory
 of the version; go-ocpp's `schemas/ocpp16`, `ocpp201` and `ocpp21` are
-verbatim OCA copies, and so are `$schemas/<version>/schemas` above):
+verbatim OCA copies, and so are `$schemas/<version>/schemas` above for
+2.0.1 and 2.1; the 1.6 MeterValues schema of The Mobility House adds the
+unit `Hertz`, which the OCA's has not, so 1.6 is generated from the OCA
+schemas):
 
 ```bash
 scripts/gen-full-fixture.py v201 "$schemas/v201/schemas"

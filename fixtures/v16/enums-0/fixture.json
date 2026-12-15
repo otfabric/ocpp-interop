@@ -512,7 +512,7 @@
               {
                 "value": "1234",
                 "measurand": "SoC",
-                "unit": "varh",
+                "unit": "kvarh",
                 "context": "Transaction.Begin",
                 "format": "Raw",
                 "phase": "L1",
@@ -521,7 +521,7 @@
               {
                 "value": "7360",
                 "measurand": "SoC",
-                "unit": "varh",
+                "unit": "kvarh",
                 "context": "Transaction.Begin",
                 "format": "Raw",
                 "phase": "L1",
@@ -676,36 +676,36 @@
         "data": "quote \" backslash \\ slash / \b\f\n\r\t nul \u0000 bmp é€ astral 😀 json {\"a\":[1,2]}"
       }
     },
-    "triggerStatusConnector0E0": {
+    "triggerStatusAllE0": {
       "action": "TriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "BootNotification",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
-    "triggerStatusConnector0E5": {
+    "triggerStatusAllE5": {
       "action": "TriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "StatusNotification",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
-    "extendedTriggerStatusConnector0E0": {
+    "extendedTriggerStatusAllE0": {
       "action": "ExtendedTriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "BootNotification",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
-    "extendedTriggerStatusConnector0E5": {
+    "extendedTriggerStatusAllE5": {
       "action": "ExtendedTriggerMessage",
       "from": "csms",
       "payload": {
         "requestedMessage": "SignChargePointCertificate",
-        "connectorId": 0
+        "connectorId": 7
       }
     },
     "diagnosticsStatusE0": {
@@ -748,11 +748,9 @@
           "chargingProfileId": 7,
           "transactionId": 7,
           "stackLevel": 7,
-          "chargingProfilePurpose": "ChargePointMaxProfile",
+          "chargingProfilePurpose": "TxProfile",
           "chargingProfileKind": "Absolute",
           "recurrencyKind": "Daily",
-          "validFrom": "2026-01-02T03:04:05Z",
-          "validTo": "2026-01-02T03:04:05Z",
           "chargingSchedule": {
             "duration": 7,
             "startSchedule": "2026-01-02T03:04:05Z",
@@ -876,12 +874,9 @@
         "connectorId": 1,
         "csChargingProfiles": {
           "chargingProfileId": 2147483647,
-          "transactionId": 1001,
           "stackLevel": 0,
           "chargingProfilePurpose": "ChargePointMaxProfile",
           "chargingProfileKind": "Absolute",
-          "validFrom": "2026-01-01T00:00:00Z",
-          "validTo": "2027-01-01T00:00:00.5Z",
           "chargingSchedule": {
             "duration": 86400,
             "startSchedule": "2026-01-01T00:00:00Z",
