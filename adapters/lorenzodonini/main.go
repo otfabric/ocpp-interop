@@ -395,8 +395,8 @@ func versionCapabilities(version string) *object {
 			"already exists\"); the open one keeps serving. The connection check runs before, so the refused " +
 			"connection gets no event.",
 		"Reconnect: ocpp-go's ws.Client re-dials by itself after a lost connection (Client.handleReconnection, " +
-			"ws/websocket.go) with its default back-off: a first wait of 10 s plus 0 to 15 s, doubled plus 0 to 15 s " +
-			"after each of the first 4 failed attempts, then kept. client run --reconnect keeps the process and reports each " +
+			"ws/websocket.go) with the adapter's back-off: a first wait of 5 s plus 0 to 5 s, doubled plus 0 to 5 s " +
+			"after each of the first 3 failed attempts, then kept (at most 115 s; ocpp-go's defaults reach 305 s). client run --reconnect keeps the process and reports each " +
 			"connection; without it the station reports the loss and exits 1. A lost connection without a close is " +
 			"noticed when no pong comes within ocpp-go's PongWait (60 s; pings every 54 s).",
 		"Large messages: ocpp-go sets no read limit on gorilla/websocket's connections (no SetReadLimit in its ws " +

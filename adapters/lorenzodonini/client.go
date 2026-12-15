@@ -192,6 +192,15 @@ func connectStation(version, base, station string, fx *fixture, opts connectOpti
 	}
 	timeouts := ws.NewClientTimeoutConfig()
 	timeouts.HandshakeTimeout = connectTimeout
+	// Re-dial back-off (used only by client run --reconnect; without it the
+	// station exits on the first loss): 5 s plus 0 to 5 s, doubled plus 0 to
+	// 5 s after each of the first 3 failed attempts, then kept, so no wait
+	// exceeds 115 s. ocpp-go's defaults (10 s, 15 s, 5 times) reach 305 s,
+	// past the harness's 150 s per phase. The OCPP text leaves the values to
+	// the station's configuration.
+	timeouts.RetryBackOffWaitMinimum = 5 * time.Second
+	timeouts.RetryBackOffRandomRange = 5
+	timeouts.RetryBackOffRepeatTimes = 3
 	wsClient.SetTimeoutConfig(timeouts)
 	if opts.profile == 1 || opts.profile == 2 {
 		wsClient.SetBasicAuth(station, fx.password(station))
