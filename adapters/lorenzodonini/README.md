@@ -68,6 +68,13 @@ out with `SendRequestAsync`, which validates it first (`invalid-request`
 when that fails). The response is the response type ocpp-go parsed,
 written back with `encoding/json`.
 
+Date-times: ocpp-go writes every `DateTime` with the package variable
+`DateTimeFormat` of `ocpp1.6/types` and `ocpp2.0.1/types`, `time.RFC3339`
+by default, which drops the fraction of a second (a sample's
+`10:00:00.123Z` would go out as `10:00:00Z`). The adapter sets both to
+`time.RFC3339Nano` at start-up, so a date-time keeps the fraction it
+carries and a whole second is written without one.
+
 Server: `ws.Server` on the port, serving every path; ocpp-go takes the
 station identity from the last path segment. The adapter's
 `CheckClientHandler` refuses identities the fixture does not list and, with
@@ -186,3 +193,23 @@ evidence:
 - OCPP 2.0.1 `NotifyReportRequest` declares `tbc` as a `bool` with
   `omitempty`, so the station cannot send an explicit `"tbc": false`; the
   field is left out (false is its default).
+- Validation stricter than the OCA 2.0.1 schemas: a negative
+  `UnitOfMeasure.multiplier` (`gte=0`), a `ClearChargingProfile` criterion
+  `stackLevel` 0 (`gt=0`), an empty `idToken` of any type but
+  `NoAuthorization`, and an empty `SetVariableData.attributeValue` are
+  refused when sent and answered with a CALLERROR when received.
+  `GetCertificateStatusResponse.status` is typed as `GenericStatus`
+  (`Accepted`, `Rejected`, where the schema has `Accepted`, `Failed`), and
+  `UploadLogStatus` lacks `AcceptedCanceled`.
+- Fields the OCA 2.0.1 types have and ocpp-go's lack, dropped in both
+  directions: `statusInfo` of `GetReportResponse`, `GetLogResponse`,
+  `GetMonitoringReportResponse`, `GetDisplayMessagesResponse` and
+  `ClearMonitoringResult`; `evseId` of `IdTokenInfo` and `additionalInfo`
+  of `groupIdToken`; `phaseToUse` of `ChargingSchedulePeriod`; and
+  `customData` everywhere.
+- Values `encoding/json` leaves out: `"data": null` in a 2.0.1
+  `DataTransfer` (`omitempty` on an `interface{}`), an empty 1.6
+  `localAuthorizationList` and an empty 1.6 `configurationKey`
+  (`omitempty` on a slice), and `GetInstalledCertificateIdsRequest`
+  writes an unset `certificateType` as `null`, which the schema does not
+  allow.

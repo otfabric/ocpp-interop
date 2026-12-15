@@ -18,6 +18,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
+
+	types16 "github.com/lorenzodonini/ocpp-go/ocpp1.6/types"
+	types201 "github.com/lorenzodonini/ocpp-go/ocpp2.0.1/types"
 )
 
 // Set at build time (-ldflags -X).
@@ -208,8 +212,20 @@ func fixtureOf(f *flagSet, version string) (*fixture, error) {
 
 func main() {
 	setupLogging()
+	setupDateTimes()
 	code := run(os.Args[1:])
 	os.Exit(code)
+}
+
+// setupDateTimes makes ocpp-go write date-times with the fraction of a second
+// they carry. ocpp-go writes every DateTime with the package variable
+// DateTimeFormat of ocpp1.6/types and ocpp2.0.1/types, time.RFC3339 by
+// default, which drops the fraction: a sample's 10:00:00.123Z would go out
+// as 10:00:00Z. time.RFC3339Nano keeps it, and still writes a whole second
+// without one. Set once, before any message is written.
+func setupDateTimes() {
+	types16.DateTimeFormat = time.RFC3339Nano
+	types201.DateTimeFormat = time.RFC3339Nano
 }
 
 func run(args []string) int {
