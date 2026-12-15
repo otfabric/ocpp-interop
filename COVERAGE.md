@@ -116,12 +116,12 @@ counted by path with
 | | 1.6 | 2.0.1 | 2.1 |
 |---|---|---|---|
 | Request fields | 169 | 640 | 1954 |
-| in the baseline | 104 (61 %) | 303 (47 %) | 407 (20 %) |
-| with the full fixture | 169 (100 %) | 640 (100 %) | 1954 (100 %) |
+| in the baseline | 158 (93 %) | 420 (65 %) | 761 (38 %) |
+| with the full fixture | 167 (all but 2, below) | 640 (100 %) | 1954 (100 %) |
 | Request enumeration values | 254 | 532 | 977 |
-| in the baseline | 25 (9 %) | 67 (12 %) | 69 (7 %) |
-| with the full fixture | 41 (16 %) | 110 (20 %) | 169 (17 %) |
-| with the enums fixtures | 254 (100 %) | 532 (100 %) | 977 (100 %) |
+| in the baseline | 64 (25 %) | 134 (25 %) | 149 (15 %) |
+| with the full fixture | 92 (36 %) | 195 (36 %) | 270 (27 %) |
+| with the enums fixtures | 252 (all but 2, below) | 532 (100 %) | 977 (100 %) |
 | Response fields | 65 | 281 | 583 |
 | decided by a derived answer (below) | 13 | 48 | 48 |
 | in the baseline | 35 (53 %) | 77 (27 %) | 125 (21 %) |
@@ -129,6 +129,12 @@ counted by path with
 | Response enumeration values | 89 | 213 | 348 |
 | in the baseline | 25 (28 %) | 45 (21 %) | 65 (18 %) |
 | with the enums fixtures | 79 (all but those of derived fields) | 172 (all but those of derived fields) | 314 (all but those of derived fields) |
+
+In 1.6 the chargingProfile of RemoteStartTransaction is a TxProfile
+(OCPP 1.6 §6.33) without `validFrom` and `validTo` (§7.8): the schema
+allows the two fields and the purposes ChargePointMaxProfile and
+TxDefaultProfile there, the specification does not, and no sample sends
+them (docs/FIXTURES.md, "Rules of the specification text").
 
 A derived answer (docs/FIXTURES.md, "Answers") is computed by the adapter
 from its request and the fixture's tables: `idTagInfo`/`idTokenInfo` of

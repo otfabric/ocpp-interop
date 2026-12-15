@@ -116,7 +116,10 @@ def main(argv):
     # Every optional field present, generated strings short.
     for key, sample in full["samples"].items():
         s = schema(sample["action"], "request")
-        sample["payload"] = gen_full.make(s, s, f"{vdir}.{key}", sample["action"], sample["payload"], pad=False)
+        base = copy.deepcopy(sample["payload"])
+        sample["payload"] = gen_full.spec_fixups(vdir, sample["action"],
+                                                 gen_full.make(s, s, f"{vdir}.{key}", sample["action"], sample["payload"], pad=False), base)
+        sample["base"] = base
     for role, answers in full["answers"].items():
         for action, answer in answers.items():
             if "payload" in answer or answer.get("derived") == "idTokens":
@@ -160,7 +163,9 @@ def main(argv):
         n = max([len(v) for _, v in req + resp] or [1])
         for i in range(n):
             variant = dict(sample)
-            variant["payload"] = with_enums(copy.deepcopy(sample["payload"]), req, i)
+            variant.pop("base", None)
+            variant["payload"] = gen_full.spec_fixups(vdir, action, with_enums(copy.deepcopy(sample["payload"]), req, i),
+                                                      sample.get("base"))
             if action == "BootNotification":
                 boot.append((i % R, f"{name}E{i}", variant))
             else:
