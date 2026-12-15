@@ -27,8 +27,8 @@ top level of the derived answer (docs/FIXTURES.md), with every field but
 idTagInfo/idTokenInfo, which the derivation decides; the other derived
 answers (configuration, variables) are left as they are. The OCA schemas are
 CC BY-ND 4.0 and are not part of this repository: point the script at the
-schema directory of the version, as for scripts/validate-payloads.py (for
-example go-ocpp's schemas/ocpp16, ocpp201 or ocpp21). The output is written
+schema directory of the version, as for scripts/validate-payloads.py (the
+OCA release's schemas of that version). The output is written
 to fixtures/<version>/full/fixture.json; scripts/validate-payloads.py checks
 it against the schemas, and `make fixtures` against the fixture rules.
 """
