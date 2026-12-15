@@ -285,6 +285,19 @@ def walk(value, path=""):
             yield from walk(v, f"{path}[{i}]")
 
 
+def ocpp_part(payload, action):
+    """The payload without its vendor content, which OCPP does not define:
+    customData anywhere, and the data of a DataTransfer."""
+    def strip(v, top):
+        if isinstance(v, dict):
+            return {k: strip(x, False) for k, x in v.items()
+                    if k != "customData" and not (top and k == "data" and action == "DataTransfer")}
+        if isinstance(v, list):
+            return [strip(x, False) for x in v]
+        return v
+    return strip(payload, True)
+
+
 def one_fraction_digit(number):
     return isinstance(number, (int, float)) and round(number, 1) == number
 
@@ -354,7 +367,8 @@ def spec_errors(fx):
             if kind == "Relative" and any(isinstance(s, dict) and "startSchedule" in s
                                           for s in prof.get("chargingSchedule") or []):
                 errors.append(f"{where}: no startSchedule in a Relative profile (OCPP 2.x Part 2 K01.FR.41)")
-        stack = [payload]
+        ocpp = ocpp_part(payload, action)
+        stack = [ocpp]
         while stack:
             d = stack.pop()
             if isinstance(d, list):
@@ -367,7 +381,7 @@ def spec_errors(fx):
                 if "phaseToUse" in d and action == "SetChargingProfile":
                     errors.append(f"{where}: phaseToUse in a SetChargingProfile, while no station reports "
                                   f"ACPhaseSwitchingSupported (OCPP 2.x Part 2 K01.FR.20)")
-        for path, key, value in walk(payload):
+        for path, key, value in walk(ocpp):
             if isinstance(value, dict) and "chargingSchedule" in value and "transactionId" in value:
                 if value.get("chargingProfilePurpose") != "TxProfile":
                     errors.append(f"{where}{path}.{key}: transactionId only on a TxProfile (ChargingProfileType, Part 2)")

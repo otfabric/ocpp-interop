@@ -73,6 +73,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import socket
 import ssl
 import struct
@@ -1524,10 +1525,12 @@ def auth_csms(args):
         try:
             status = raw_handshake(url, args.subprotocol, headers, args.ca)
         except OSError as e:
-            status, err = 0, str(e)
-        else:
-            err = ""
-        got = "accepted (101)" if status == 101 else (f"refused with HTTP {status}" if status else f"closed without a status {err}")
+            # No connection (TCP or TLS), so no request was judged: not a
+            # refusal. A close after the request (status 0) is one.
+            out(name, False if expect in ("accept", "refuse") else None, f"could not connect: {e}")
+            time.sleep(0.3)
+            continue
+        got = "accepted (101)" if status == 101 else (f"refused with HTTP {status}" if status else "closed without a status")
         if expect == "accept":
             out(name, status == 101, got)
         elif expect == "refuse":
@@ -1826,7 +1829,9 @@ def handshake_station(args):
         problems = []
         if not first or first[0] != "GET":
             problems.append(f"method {first[:1]}")
-        if len(first) < 3 or first[2] not in ("HTTP/1.1",) and not first[2].startswith("HTTP/1.") :
+        # RFC 6455 §4.1: HTTP/1.1 or later.
+        m = re.fullmatch(r"HTTP/(\d+)\.(\d+)", first[2]) if len(first) >= 3 else None
+        if not m or (int(m.group(1)), int(m.group(2))) < (1, 1):
             problems.append(f"version {first[2:3]}")
         if "host" not in hdr:
             problems.append("no Host")

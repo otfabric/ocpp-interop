@@ -1210,7 +1210,7 @@ duplicates() {
 #                                comes back CALLs from both ends work, over
 #                                the same connection or a new one
 reconnect_loop() {
-    local client="$1" server="$2" srv="csms-$2-${RUN_ID}" sta="station-$1-${RUN_ID}" problems=() t0 id ok_at
+    local client="$1" server="$2" srv="csms-$2-${RUN_ID}" sta="station-$1-${RUN_ID}" problems=() t0 id ok_at back
     if ! declares "${client}" '.client.reconnect == true'; then
         for id in loop-csms-restart loop-partition; do
             record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" SKIP_UNSUPPORTED 0 \
@@ -1244,8 +1244,14 @@ reconnect_loop() {
             sleep 20
             docker network connect "${NETWORK}" "${sta}" >/dev/null 2>&1
         fi
-        for _ in $(seq 1 18); do
-            if [[ -z "$(session_calls "${srv}" "${sta}")" ]]; then ok_at=$(( ($(now_ms) - t0) / 1000 )); break; fi
+        # Within 90 s of the CSMS (restart) or the network (partition) being
+        # back: a check that succeeds only after that does not count.
+        back=$(now_ms)
+        while (( $(now_ms) - back < 90000 )); do
+            if [[ -z "$(session_calls "${srv}" "${sta}")" ]]; then
+                (( $(now_ms) - back <= 90000 )) && ok_at=$(( ($(now_ms) - back) / 1000 ))
+                break
+            fi
             sleep 5
         done
         running "${sta}" || problems+=("client run --reconnect ended: $(docker logs --tail 4 "${sta}" 2>&1 | tr '\n' ' ' | head -c 400)")

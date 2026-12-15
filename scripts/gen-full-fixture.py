@@ -173,14 +173,18 @@ def spec_fixups(vdir, action, payload, base=None):
     other, the one it gives is kept."""
     base = base or {}
 
-    def dicts(value):
+    def dicts(value, top=True):
+        # Not into vendor content: customData, and the data of a DataTransfer
+        # (opaque to OCPP), keep what the baseline gives.
         if isinstance(value, dict):
             yield value
-            for v in value.values():
-                yield from dicts(v)
+            for k, v in value.items():
+                if k == "customData" or (top and k == "data" and action == "DataTransfer"):
+                    continue
+                yield from dicts(v, False)
         elif isinstance(value, list):
             for v in value:
-                yield from dicts(v)
+                yield from dicts(v, False)
 
     if vdir == "v16":
         if action == "RemoteStartTransaction" and isinstance(payload.get("chargingProfile"), dict):
@@ -255,14 +259,13 @@ def spec_fixups(vdir, action, payload, base=None):
             and isinstance(payload.get("evse"), dict):
         payload["evse"].setdefault("connectorId", 1)  # F06.FR.13
     for d in dicts(payload):
-        # phaseToUse: "Used if numberPhases=1" (ChargingSchedulePeriodType).
-        # The baselines keep it; a generated numberPhases (7) becomes 1, and a
-        # generated phaseToUse goes where the baseline gives another number.
-        if "phaseToUse" in d and d.get("numberPhases", 1) != 1:
-            if d["numberPhases"] == 7:
-                d["numberPhases"] = 1
-            else:
-                d.pop("phaseToUse")
+        # phaseToUse: "Used if numberPhases=1" (ChargingSchedulePeriodType,
+        # K01.FR.19). A period with phaseToUse gets numberPhases 1 (also where
+        # the baseline gives another number), so that every field is sent;
+        # SetChargingProfile has no phaseToUse at all (K01.FR.20, below).
+        if "phaseToUse" in d and d.get("numberPhases", 1) != 1 and \
+                (action != "SetChargingProfile" or d["numberPhases"] == 7):  # 7: generated
+            d["numberPhases"] = 1
     if action == "SetChargingProfile":
         # K01.FR.20: the CSMS SHALL NOT set phaseToUse unless the EVSE has
         # ACPhaseSwitchingSupported defined and true; no station reports it.

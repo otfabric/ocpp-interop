@@ -117,11 +117,11 @@ counted by path with
 |---|---|---|---|
 | Request fields | 169 | 640 | 1954 |
 | in the baseline | 158 (93 %) | 421 (65 %) | 762 (38 %) |
-| with the full fixture | 167 (all but 2, below) | 639 (all but 1, below) | 1953 (all but 1, below) |
+| with the full fixture | 167 (all but 2, below) | 638 (all but 2, below) | 1952 (all but 2, below) |
 | Request enumeration values | 254 | 532 | 977 |
 | in the baseline | 64 (25 %) | 137 (25 %) | 152 (15 %) |
 | with the full fixture | 92 (36 %) | 199 (37 %) | 273 (27 %) |
-| with the enums fixtures | 252 (all but 2, below) | 526 (all but 6, below) | 968 (all but 9, below) |
+| with the enums fixtures | 252 (all but 2, below) | 527 (all but 5, below) | 969 (all but 8, below) |
 | Response fields | 65 | 281 | 583 |
 | decided by a derived answer (below) | 13 | 48 | 48 |
 | in the baseline | 35 (53 %) | 77 (27 %) | 125 (21 %) |
@@ -142,7 +142,10 @@ does not name the purpose ChargingStationExternalConstraints (2.0.1 and
 values. The profile of RequestStartTransaction is a TxProfile (F01.FR.09), so
 the enums fixtures send no other purpose there (three values in 2.0.1,
 five in 2.1), and a SetChargingProfile sets no
-ChargingStationExternalConstraints profile (K01.FR.22). A TxProfile needs
+ChargingStationExternalConstraints profile (K01.FR.22) and no `phaseToUse`
+(K01.FR.20: only for an EVSE with ACPhaseSwitchingSupported, which no
+station of the self-tests reports); elsewhere a period with `phaseToUse`
+has `numberPhases` 1 (K01.FR.19). A TxProfile needs
 an EVSE > 0 and a transaction (K01.FR.16, K01.FR.03): the enums variants
 of SetChargingProfile do not have both, and the TxProfile of
 SetChargingProfile is in the baseline and full fixtures
