@@ -92,7 +92,8 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
   ([station/station.go](https://github.com/seanlee0923/ocpp/blob/b0c81e2e7191e157f163e5f0790083bfc2b2a65d/station/station.go#L110-L176))
   wait 1 s plus 0 to 1 s before a re-dial, doubling per further failed
   attempt up to 60 s. Each connection reports `connection-opened` and
-  `connection-closed`; `call` uses the current one. Without the flag the
+  `connection-closed`, and each failed re-dial (`OnConnectError`)
+  `connection-failed`; `call` uses the current one. Without the flag the
   policy stays nil and `Run` returns when the connection drops.
 - **Large messages.** `csms.Config.ReadLimit` and `station.Config.ReadLimit`
   default to 1 MiB, in both roles.

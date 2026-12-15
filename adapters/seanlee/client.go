@@ -152,6 +152,9 @@ type stationConn struct {
 	// that closes and each further one that opens.
 	onClosed func(err error)
 	onOpened func()
+	// With client run --reconnect, once connected: called, outside mu,
+	// for each re-dial that fails.
+	onRedialFailed func(err error)
 }
 
 // current is the closed channel of the current connection.
@@ -216,7 +219,11 @@ func connectStation(base, id string, e *endpoint, opts connectOptions, connectTi
 		OnConnectError: func(_ *station.Station, err error) {
 			conn.mu.Lock()
 			conn.dialErr = err
+			notify := conn.onRedialFailed
 			conn.mu.Unlock()
+			if notify != nil {
+				notify(err)
+			}
 		},
 		OnDisconnect: func(_ *station.Station, err error) {
 			conn.mu.Lock()
@@ -311,6 +318,9 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 			event("connection-opened", id, "subprotocol", string(conn.station.Version()), "remote", fullURL,
 				"compression", false)
 		}
+		conn.onRedialFailed = func(err error) {
+			event("connection-failed", id, "url", fullURL, "detail", err.Error())
+		}
 		select {
 		case <-conn.closed:
 			// Closed before the handler was set.
@@ -365,7 +375,7 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 	control.Close()
 	if reconnect {
 		conn.mu.Lock()
-		conn.onClosed, conn.onOpened = nil, nil
+		conn.onClosed, conn.onOpened, conn.onRedialFailed = nil, nil, nil
 		closed := conn.closed
 		conn.mu.Unlock()
 		select {

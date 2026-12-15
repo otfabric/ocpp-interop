@@ -398,7 +398,8 @@ func versionCapabilities(version string) *object {
 			"no connection-rejected event: no reason of the contract names it.",
 		"Reconnect: client run --reconnect sets station.Config.ReconnectPolicy to &station.ReconnectPolicy{}, " +
 			"whose defaults (station/station.go) wait 1 s plus 0 to 1 s before a re-dial, doubled per further failed " +
-			"attempt up to 60 s. Without --reconnect the policy is nil and Run returns when the connection drops. The " +
+			"attempt up to 60 s; a failed re-dial (station.Config.OnConnectError) is reported as connection-failed. " +
+			"Without --reconnect the policy is nil and Run returns when the connection drops. The " +
 			"station pings every 30 s and drops a connection on which nothing arrives for 90 s (its defaults).",
 		"Large messages: csms.Config.ReadLimit and station.Config.ReadLimit default to 1 MiB (gorilla/websocket " +
 			"SetReadLimit), in both roles.",

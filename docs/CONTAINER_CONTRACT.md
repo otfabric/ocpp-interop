@@ -568,7 +568,7 @@ stdout. Every event has these fields:
 | `ready` | server: `adapter`, `version`, `port`, `fixture`, `securityProfile`; `client run`: `version`, `url` |
 | `connection-opened` | `subprotocol`, `remote`; `compression` (`true` or `false`: permessage-deflate negotiated; `null` where the upstream does not expose it) |
 | `connection-rejected` | `reason` (`unknown-station`, `authentication`, `subprotocol`), `remote` |
-| `connection-failed` | `client run` only: `url`, `detail` |
+| `connection-failed` | `client run` only: `url`, `detail`; with `--reconnect`, after the first connection, a re-dial that failed (the process keeps running), where the upstream reports one |
 | `connection-closed` | `code`, `reason` |
 | `call-received` | `messageId`, `action`, `payload` |
 | `call-answered` | `messageId`, `action`, `payload` or `error` |

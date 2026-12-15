@@ -80,6 +80,7 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 - `ws-probe`: every upgraded connection ends with the closing handshake, and the next one of the same identity waits 0.3 s (a CSMS that only sees the TCP close may hold the identity; CitrineOS refused the next checks with 401); a second Pong to an earlier Ping is recorded, not taken for the next Ping's.
 - Contract 0.9: a role declares `callTimeoutSeconds` when its upstream gives up a CALL only after a fixed timeout of its own; the smoke test waits for it before the CALL after a timeout. `citrineos` declares 20 (timeouts.maxCallLengthSeconds). `ocppkit` declares 30, ocpp-kit's default: from ocpp-kit 0.9 a CALL the adapter stopped waiting for keeps its slot until ocpp-kit's own timeout, and the adapter's one hour held every later CALL (the smoke test ran into the job's time limit).
 - The citrineos adapter keeps a station connected when the close of an earlier connection of the station comes after its re-dial; it answered the CSMS's CALLs `not-connected` after a reconnect.
+- Contract 0.9: with `client run --reconnect`, a re-dial that failed may be reported as `connection-failed`, the process kept; `seanlee` reports them, and a failed `reconnect.loop-*` lists the station's connection events.
 
 ---
 
