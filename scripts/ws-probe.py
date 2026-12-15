@@ -1141,6 +1141,13 @@ ERROR_DESCRIPTION = "ocpp-interop: an error on purpose, with \u00fcn\u00efc\u00f
 ERROR_DETAILS = {"otfabric": {"nested": [1, "two", None, True, 2.5]}}
 
 
+# 1.6 spells two codes differently from 2.x; a stack that uses the other
+# version's spelling is recorded, not failed (the 1.6 errata are not judged).
+SPELLINGS = {"FormationViolation": "FormatViolation", "FormatViolation": "FormationViolation",
+             "OccurenceConstraintViolation": "OccurrenceConstraintViolation",
+             "OccurrenceConstraintViolation": "OccurenceConstraintViolation"}
+
+
 def codes_of(version):
     return CODES["1.6" if version == "1.6" else "2.x"]
 
@@ -1249,7 +1256,7 @@ def malformed_battery(conn, version, target):
     def well_formed(msg):
         return (len(msg) == 5 and isinstance(msg[2], str) and isinstance(msg[3], str) and isinstance(msg[4], dict))
 
-    bad_codes, bad_shape = [], []
+    bad_codes, bad_shape, spelled = [], [], []
     for name, how, frame, expect in frames:
         mid = nid()
         body = frame(mid)
@@ -1280,7 +1287,9 @@ def malformed_battery(conn, version, target):
                 out(name, None, f"the adapter closed the connection ({e}); the frames after it were not sent")
             break
         if msg is not None and msg[0] == 4:
-            if msg[2] not in codes:
+            if msg[2] not in codes and SPELLINGS.get(msg[2]) in codes:
+                spelled.append(f"{name}: {msg[2]}")
+            elif msg[2] not in codes:
                 bad_codes.append(f"{name}: {msg[2]}")
             if not well_formed(msg):
                 bad_shape.append(f"{name}: {json.dumps(msg)[:120]}")
@@ -1293,12 +1302,17 @@ def malformed_battery(conn, version, target):
             got = msg is not None and msg[0] == 4 and msg[1] == "-1"
             out(name, got if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
         elif expect == "ignored-2x":
-            out(name, (msg is None) if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
+            # Errata 1161/1163 deprecate MessageTypeNotSupported: ignoring the
+            # frame and the deprecated answer both pass.
+            fine = msg is None or (msg[0] == 4 and msg[2] == "MessageTypeNotSupported")
+            out(name, fine if two else None, shape(msg) + ("" if two else " (1.6: recorded)"))
         elif expect == "fail-connection":
             out(name, False, f"the connection stayed open after text that is not UTF-8 ({shape(msg)})")
         else:
             out(name, None, shape(msg))
     out("error-codes", not bad_codes, "; ".join(bad_codes) if bad_codes else f"every CALLERROR code is one of {version}'s")
+    if spelled:
+        out("error-code-spelling", None, "the other version's spelling: " + "; ".join(spelled))
     out("callerror-shape", not bad_shape, "; ".join(bad_shape) if bad_shape else "every CALLERROR has a code, a description and details")
     if closed_by in (None, "invalid-utf8"):
         out("survives", None, "the connection stayed open through every malformed frame before the invalid UTF-8")
