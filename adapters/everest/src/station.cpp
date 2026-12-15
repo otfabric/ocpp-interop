@@ -625,7 +625,17 @@ private:
     }
 
     void send_call_error(const std::string& id, const std::string& code, const std::string& description) {
-        queue->push_call_error(ocpp::CallError(ocpp::MessageId(id), code, description, json::object()));
+        // An exception text may quote the frame, invalid UTF-8 included,
+        // which nlohmann::json refuses to write (type_error 316): as
+        // ChargePoint::message_callback, answer with the text of that error
+        // instead of letting it escape.
+        std::string text = description;
+        try {
+            (void)json(text).dump();
+        } catch (const json::exception& e) {
+            text = std::string("JSON exception during reception of message: ") + e.what();
+        }
+        queue->push_call_error(ocpp::CallError(ocpp::MessageId(id), code, text, json::object()));
     }
 
     // Every frame from the CSMS: the events, then libocpp's queue (which
