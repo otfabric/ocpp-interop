@@ -3238,7 +3238,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -3428,7 +3428,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -4338,7 +4338,7 @@
                         {
                           "costKind": "RelativePricePercentage",
                           "amount": 7,
-                          "amountMultiplier": 7
+                          "amountMultiplier": 3
                         }
                       ]
                     }
@@ -4857,7 +4857,7 @@
                       {
                         "costKind": "RelativePricePercentage",
                         "amount": 7,
-                        "amountMultiplier": 7
+                        "amountMultiplier": 3
                       }
                     ]
                   }
@@ -5097,7 +5097,7 @@
                             {
                               "costKind": "RelativePricePercentage",
                               "amount": 7,
-                              "amountMultiplier": 7
+                              "amountMultiplier": 3
                             }
                           ]
                         }

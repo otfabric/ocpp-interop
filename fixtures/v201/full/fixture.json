@@ -509,7 +509,7 @@
                 "startPeriod": 0,
                 "limit": 11000.0,
                 "numberPhases": 7,
-                "phaseToUse": 7
+                "phaseToUse": 3
               }
             ]
           },
@@ -1983,7 +1983,7 @@
                   "startPeriod": 7,
                   "limit": 12.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "minChargingRate": 12.5,
@@ -2005,7 +2005,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -2060,13 +2060,13 @@
                   "startPeriod": 0,
                   "limit": 16.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 1800,
                   "limit": 6.0,
                   "numberPhases": 1,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "startSchedule": "2026-01-02T03:04:05Z",
@@ -2089,7 +2089,7 @@
                           {
                             "costKind": "RenewableGenerationPercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -2158,7 +2158,7 @@
                   "startPeriod": 7,
                   "limit": 12.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "minChargingRate": 12.5,
@@ -2180,7 +2180,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -2450,7 +2450,7 @@
                   "startPeriod": 0,
                   "limit": 11000.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "duration": 7,
@@ -2473,7 +2473,7 @@
                           {
                             "costKind": "RenewableGenerationPercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -2544,13 +2544,13 @@
                   "startPeriod": 0,
                   "limit": 11000.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 60,
                   "limit": 0.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 120,
@@ -2562,31 +2562,31 @@
                   "startPeriod": 180,
                   "limit": 10970.5,
                   "numberPhases": 3,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 240,
                   "limit": 10960.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 300,
                   "limit": 10950.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 360,
                   "limit": 10940.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 420,
                   "limit": 10930.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 480,
@@ -6674,7 +6674,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -6691,7 +6691,7 @@
                   "startPeriod": 0,
                   "limit": 7400.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "startSchedule": "2026-01-01T00:00:00Z",
@@ -6715,7 +6715,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -6732,7 +6732,7 @@
                   "startPeriod": 0,
                   "limit": 16.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "startSchedule": "2026-01-01T00:00:00Z",
@@ -6756,7 +6756,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -6792,19 +6792,19 @@
                   "startPeriod": 0,
                   "limit": 32.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 28800,
                   "limit": 0.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 },
                 {
                   "startPeriod": 64800,
                   "limit": 6.0,
                   "numberPhases": 1,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "minChargingRate": 12.5,
@@ -6826,7 +6826,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -6861,7 +6861,7 @@
                   "startPeriod": 0,
                   "limit": 16.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "startSchedule": "2026-01-02T03:04:05Z",
@@ -6885,7 +6885,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -7031,7 +7031,7 @@
                 "startPeriod": 0,
                 "limit": 7360.0,
                 "numberPhases": 7,
-                "phaseToUse": 7
+                "phaseToUse": 3
               }
             ],
             "startSchedule": "2026-01-02T03:04:05Z",
@@ -7055,7 +7055,7 @@
                         {
                           "costKind": "RenewableGenerationPercentage",
                           "amount": 7,
-                          "amountMultiplier": 7
+                          "amountMultiplier": 3
                         }
                       ]
                     }
@@ -7151,13 +7151,13 @@
               "startPeriod": 0,
               "limit": 11000.0,
               "numberPhases": 7,
-              "phaseToUse": 7
+              "phaseToUse": 3
             },
             {
               "startPeriod": 3600,
               "limit": 7360.0,
               "numberPhases": 7,
-              "phaseToUse": 7
+              "phaseToUse": 3
             }
           ],
           "startSchedule": "2026-01-02T03:04:05Z",
@@ -7181,7 +7181,7 @@
                       {
                         "costKind": "CarbonDioxideEmission",
                         "amount": 7,
-                        "amountMultiplier": 7
+                        "amountMultiplier": 3
                       }
                     ]
                   }
@@ -7261,7 +7261,7 @@
                     "startPeriod": 0,
                     "limit": 11000.0,
                     "numberPhases": 7,
-                    "phaseToUse": 7
+                    "phaseToUse": 3
                   }
                 ],
                 "duration": 7,
@@ -7284,7 +7284,7 @@
                             {
                               "costKind": "RenewableGenerationPercentage",
                               "amount": 7,
-                              "amountMultiplier": 7
+                              "amountMultiplier": 3
                             }
                           ]
                         }

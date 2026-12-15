@@ -3338,7 +3338,7 @@
                           {
                             "costKind": "RenewableGenerationPercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -3691,7 +3691,7 @@
                           {
                             "costKind": "RenewableGenerationPercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -4658,7 +4658,7 @@
                         {
                           "costKind": "RenewableGenerationPercentage",
                           "amount": 7,
-                          "amountMultiplier": 7
+                          "amountMultiplier": 3
                         }
                       ]
                     }
@@ -5177,7 +5177,7 @@
                       {
                         "costKind": "RenewableGenerationPercentage",
                         "amount": 7,
-                        "amountMultiplier": 7
+                        "amountMultiplier": 3
                       }
                     ]
                   }
@@ -5417,7 +5417,7 @@
                             {
                               "costKind": "RenewableGenerationPercentage",
                               "amount": 7,
-                              "amountMultiplier": 7
+                              "amountMultiplier": 3
                             }
                           ]
                         }

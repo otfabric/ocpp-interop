@@ -497,7 +497,7 @@
                 "startPeriod": 0,
                 "limit": 11000.0,
                 "numberPhases": 7,
-                "phaseToUse": 7
+                "phaseToUse": 3
               }
             ]
           },

@@ -3487,7 +3487,7 @@
                           {
                             "costKind": "RenewableGenerationPercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -3731,7 +3731,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -3959,7 +3959,7 @@
                           {
                             "costKind": "RenewableGenerationPercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -4386,7 +4386,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -9080,7 +9080,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -9251,7 +9251,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -9422,7 +9422,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -9681,7 +9681,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -9875,7 +9875,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -12726,7 +12726,7 @@
                         {
                           "costKind": "RenewableGenerationPercentage",
                           "amount": 7,
-                          "amountMultiplier": 7
+                          "amountMultiplier": 3
                         }
                       ]
                     }
@@ -13122,7 +13122,7 @@
                       {
                         "costKind": "RenewableGenerationPercentage",
                         "amount": 7,
-                        "amountMultiplier": 7
+                        "amountMultiplier": 3
                       }
                     ]
                   }
@@ -13362,7 +13362,7 @@
                             {
                               "costKind": "CarbonDioxideEmission",
                               "amount": 7,
-                              "amountMultiplier": 7
+                              "amountMultiplier": 3
                             }
                           ]
                         }

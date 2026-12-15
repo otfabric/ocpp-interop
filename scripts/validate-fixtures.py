@@ -263,6 +263,8 @@ def full_errors(fx, path):
 # message the specification does not allow, so a refusal would be right.
 BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
                  "signedMeterData", "digestValue", "priceScheduleSignature"}
+# Integer ranges the OCA schemas give only in the description ("Values: a..b").
+DESCRIBED_RANGES = {"amountMultiplier": (-3, 3)}
 BASE64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
 
 
@@ -325,6 +327,9 @@ def spec_errors(fx):
                 errors.append(f"{where}{path}.evse.id: an EVSE id is > 0 (EVSEType)")
             if version == "2.0.1" and key in ("limit", "minChargingRate") and not one_fraction_digit(value):
                 errors.append(f"{where}{path}.{key}: {value} has more than one digit fraction (OCPP 2.0.1 Part 2 datatypes)")
+            if key in DESCRIBED_RANGES and isinstance(value, int) and not \
+                    DESCRIBED_RANGES[key][0] <= value <= DESCRIBED_RANGES[key][1]:
+                errors.append(f"{where}{path}.{key}: {value} is outside {DESCRIBED_RANGES[key]} (the OCA schema's description)")
             if key in BASE64_FIELDS and isinstance(value, str) and not BASE64.match(value):
                 errors.append(f"{where}{path}.{key}: not Base64 (the OCA schema's description)")
     return errors

@@ -503,7 +503,7 @@
                 "startPeriod": 0,
                 "limit": 11000.0,
                 "numberPhases": 7,
-                "phaseToUse": 7
+                "phaseToUse": 3
               }
             ]
           },
@@ -1202,7 +1202,7 @@
                   "startPeriod": 7,
                   "limit": 12.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "minChargingRate": 12.5,
@@ -1224,7 +1224,7 @@
                           {
                             "costKind": "RelativePricePercentage",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }

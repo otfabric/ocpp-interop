@@ -509,7 +509,7 @@
                 "startPeriod": 0,
                 "limit": 11000.0,
                 "numberPhases": 7,
-                "phaseToUse": 7
+                "phaseToUse": 3
               }
             ]
           },
@@ -1451,7 +1451,7 @@
                   "startPeriod": 7,
                   "limit": 12.5,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "minChargingRate": 12.5,
@@ -1473,7 +1473,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -1662,7 +1662,7 @@
                   "startPeriod": 0,
                   "limit": 11000.0,
                   "numberPhases": 7,
-                  "phaseToUse": 7
+                  "phaseToUse": 3
                 }
               ],
               "duration": 7,
@@ -1685,7 +1685,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -1773,7 +1773,7 @@
                 "startPeriod": 0,
                 "limit": 7360.0,
                 "numberPhases": 7,
-                "phaseToUse": 7
+                "phaseToUse": 3
               }
             ],
             "startSchedule": "2026-01-02T03:04:05Z",
@@ -1797,7 +1797,7 @@
                         {
                           "costKind": "CarbonDioxideEmission",
                           "amount": 7,
-                          "amountMultiplier": 7
+                          "amountMultiplier": 3
                         }
                       ]
                     }
@@ -1937,7 +1937,7 @@
                     "startPeriod": 0,
                     "limit": 11000.0,
                     "numberPhases": 7,
-                    "phaseToUse": 7
+                    "phaseToUse": 3
                   }
                 ],
                 "duration": 7,
@@ -1960,7 +1960,7 @@
                             {
                               "costKind": "CarbonDioxideEmission",
                               "amount": 7,
-                              "amountMultiplier": 7
+                              "amountMultiplier": 3
                             }
                           ]
                         }

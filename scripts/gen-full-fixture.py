@@ -38,6 +38,7 @@ import copy
 import glob
 import hashlib
 import json
+import re
 import os
 import sys
 
@@ -113,6 +114,11 @@ def make(schema, root, path, name, given=None, pad=True):
         return text
     if t == "integer":
         lo, hi = schema.get("minimum"), schema.get("maximum")
+        # A range given only in the description ("Values: -3..3", the
+        # amountMultiplier of CostType).
+        m = DESCRIBED_RANGE.search(schema.get("description", ""))
+        if m:
+            lo, hi = int(m.group(1)), int(m.group(2))
         v = 7
         if lo is not None and v < lo:
             v = int(lo)
@@ -140,6 +146,9 @@ def make(schema, root, path, name, given=None, pad=True):
 # Fields whose description in the OCA schemas says "Base64 encoded".
 BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
                  "signedMeterData", "digestValue", "priceScheduleSignature"}
+
+# An integer range the OCA schemas give only in a field's description.
+DESCRIBED_RANGE = re.compile(r"Values: (-?[0-9]+)\.\.(-?[0-9]+)")
 
 # The items of a list the baseline gives that are completed (see make).
 COMPLETE_ITEMS = 8

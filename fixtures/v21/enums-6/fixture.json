@@ -3228,7 +3228,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -3418,7 +3418,7 @@
                           {
                             "costKind": "CarbonDioxideEmission",
                             "amount": 7,
-                            "amountMultiplier": 7
+                            "amountMultiplier": 3
                           }
                         ]
                       }
@@ -4299,7 +4299,7 @@
                         {
                           "costKind": "CarbonDioxideEmission",
                           "amount": 7,
-                          "amountMultiplier": 7
+                          "amountMultiplier": 3
                         }
                       ]
                     }
@@ -4780,7 +4780,7 @@
                       {
                         "costKind": "CarbonDioxideEmission",
                         "amount": 7,
-                        "amountMultiplier": 7
+                        "amountMultiplier": 3
                       }
                     ]
                   }
@@ -5020,7 +5020,7 @@
                             {
                               "costKind": "CarbonDioxideEmission",
                               "amount": 7,
-                              "amountMultiplier": 7
+                              "amountMultiplier": 3
                             }
                           ]
                         }
