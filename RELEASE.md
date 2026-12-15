@@ -53,12 +53,14 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 - **Container contract 0.9:** concurrent `call`s, timeouts and late answers; `client run --reconnect` (`client.reconnect`); `server.duplicateIdentity`; `largeMessages`; a CALLERROR passes through `call` as the peer sent it; a lost or offline CALL is reported within `--timeout-ms` (docs/CONTAINER_CONTRACT.md).
 - **TLS cipher suites:** the adapters that build their own TLS server (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime) offer the two TLS_RSA AES-GCM suites that OCPP 2.x requires of a CSMS (A00.FR.318), which their platforms leave out by default.
 - `mobilityhouse` CSMS: two `Authorization` headers are refused with HTTP 401 and `connection-rejected` (was HTTP 500 with no event).
+- `lorenzodonini` station: a re-dial back-off of at most 115 s (5 s plus 0 to 5 s, doubled three times); ocpp-go's defaults reach 305 s, past the 150 s of a certificate-rotation phase.
 
 ### Added
 
 - **Fixtures:** `full` (every optional field of the OCA schemas) and `enums-*` (every value of every enumeration) for 1.6, 2.0.1 and 2.1; edge samples in the baseline for identities, message sizes, security events, authorization and local lists, transactions and meter values, smart charging, firmware and diagnostics, reservations and availability, boot and heartbeat, DataTransfer and TriggerMessage, remote start and stop, reset and configuration, certificate management and ISO 15118, 2.1 bidirectional and DER control; the special-character station's password is 16 characters, the profile 2 minimum (docs/FIXTURES.md).
 - **Smoke and interop checks** (COVERAGE.md lists what is judged and what only recorded): CALL ordering and timeouts; offline and retry; error handling and malformed frames; HTTP Basic authentication; the WebSocket opening handshake and subprotocol selection; framing and the close handshake; TLS versions, cipher suites per role and certificate type, certificate rotation and CA rollover, recorded security events; compression and ping/pong edges; message sizes up to 128 KiB; duplicate identities per declared policy (robustness); local controller sizes, crossing CALLs, identities and routing.
-- **Known upstream defects** with evidence in tests/known-bugs.tsv, among them The Mobility House ocpp answering an unknown action NotSupported and dropping corrupt CALLs without a CALLERROR.
+- **Known upstream defects** with source evidence in tests/known-bugs.tsv, each scoped to its version and role. Every defect is reported upstream (an issue, and a pull request where a fix is feasible) and tracked here in its own issue, indexed in #45; each known-bugs line names its upstream issue and tracking issue.
+- **Malformed-frame checks:** every case reports a result; a peer that closes where a response is required fails that case, and the next case runs on a new connection (the station's with `client run --reconnect`); error codes are checked as the version spells them; in 2.x an unknown message type must be ignored (errata 1161/1163 to Part 4).
 
 ---
 
