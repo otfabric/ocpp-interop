@@ -49,7 +49,10 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
   request into the action's request type and the confirmation back into
   JSON. Every request and answer goes through those types and the generated
   validation; a JSON request is checked and decoded with
-  `protocol.DecodePayload`, as the library's handlers do.
+  `protocol.DecodePayload`, as the library's handlers do. The request a
+  result document and `call-sent` report is the one `csms.Call` and
+  `station.Call` send, `json.Marshal` of the decoded request: a member the
+  type omits (a null `data`, an empty array) is not in it.
 - **`server`**: `csms.Server` (an `http.Handler`) for the one version of
   `--version`, served by the adapter's `http.Server` (TLS for profiles 2 and
   3). `csms.SecurityConfig` has the profile and an `Authenticator` that

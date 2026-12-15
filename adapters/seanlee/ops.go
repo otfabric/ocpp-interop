@@ -44,9 +44,13 @@ func (e *responseError) Error() string { return e.err.Error() }
 func (e *responseError) Unwrap() error { return e.err }
 
 type actionOps struct {
-	check       func(request json.RawMessage) error // the checks Call makes before sending
-	checkAnswer func(answer json.RawMessage) error  // the checks Handle makes of an answer before sending it
-	send        bool                                // a SEND-only action (OCPP 2.1 NotifyPeriodicEventStream): no confirmation type
+	check func(request json.RawMessage) error // the checks Call makes before sending
+	// wire is the request as Call writes it on the wire: json.Marshal of
+	// the decoded request type (csms/call.go, station/call.go), which
+	// leaves out what the type cannot hold or omits (omitempty).
+	wire        func(request json.RawMessage) (json.RawMessage, error)
+	checkAnswer func(answer json.RawMessage) error // the checks Handle makes of an answer before sending it
+	send        bool                               // a SEND-only action (OCPP 2.1 NotifyPeriodicEventStream): no confirmation type
 
 	csmsCall      func(ctx context.Context, s *csms.Session, request json.RawMessage) (json.RawMessage, error)
 	stationCall   func(ctx context.Context, s *station.Station, request json.RawMessage) (json.RawMessage, error)
@@ -99,6 +103,13 @@ func callOps[Q, C protocol.Payload]() actionOps {
 				return err
 			}
 			return q.Validate()
+		},
+		wire: func(raw json.RawMessage) (json.RawMessage, error) {
+			q, err := decodeRequest[Q](raw)
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(q)
 		},
 		checkAnswer: func(raw json.RawMessage) error {
 			_, err := decodeAnswer[C](raw)
