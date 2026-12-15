@@ -11,6 +11,7 @@ use ocpp_kit::engine::{Backoff, Role};
 use ocpp_kit::transport::{BasicAuthPassword, ClientTls, Event, Handle, SecurityProfile, Station};
 use serde_json::{Value, json};
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::broadcast;
 
 use crate::control::{self, ControlHandler};
 use crate::endpoint::{Endpoint, FixtureHandler};
@@ -45,12 +46,15 @@ const RECONNECT_BACKOFF: Backoff = Backoff {
 /// Opens the station's connection. The first attempt is the only one: a
 /// failure ends the station, with or without --reconnect. With the handle,
 /// whether permessage-deflate was negotiated (Event::Connected), or None if
-/// the event was not seen.
+/// the event was not seen, and the subscription that saw it: the events
+/// after Event::Connected are still in it, so that a CSMS that closes the
+/// connection right after the upgrade (ocpp-go with a duplicate identity)
+/// is not missed by a subscription made later.
 pub async fn connect(
     opts: ConnectOptions,
     endpoint: Arc<Endpoint>,
     fixture: &Fixture,
-) -> Result<(Handle, Option<bool>), String> {
+) -> Result<(Handle, Option<bool>, broadcast::Receiver<Event>), String> {
     let version: Version = opts.version.parse().expect("checked");
     let mut builder = Station::builder()
         .identity(&opts.station)
@@ -97,7 +101,9 @@ pub async fn connect(
             );
         }
         match tokio::time::timeout(left.min(Duration::from_millis(50)), events.recv()).await {
-            Ok(Ok(Event::Connected { compressed, .. })) => return Ok((handle, Some(compressed))),
+            Ok(Ok(Event::Connected { compressed, .. })) => {
+                return Ok((handle, Some(compressed), events));
+            }
             Ok(Ok(Event::Disconnected { reason })) => {
                 handle.shutdown(Duration::from_millis(100)).await;
                 return Err(reason.to_string());
@@ -107,7 +113,7 @@ pub async fn connect(
                 return Err(error.to_string());
             }
             // The event was missed (the channel lagged): the state says so.
-            _ if handle.state().connected => return Ok((handle, None)),
+            _ if handle.state().connected => return Ok((handle, None, events)),
             _ => {}
         }
     }
@@ -135,7 +141,7 @@ pub async fn one_shot(
         return crate::out::exit_code_of(&check.err_code);
     }
     let mut doc = match connect(opts, endpoint.clone(), &fixture).await {
-        Ok((handle, _)) => {
+        Ok((handle, _, _)) => {
             let doc = endpoint
                 .execute(&station, action, payload, timeout_ms, Some(handle.clone()))
                 .await;
@@ -171,7 +177,7 @@ pub async fn run(
     let offered = opts.compression;
     let reconnect = opts.reconnect;
     let url = format!("{}/{}", opts.base, opts.station);
-    let (handle, compressed) = match connect(opts, endpoint.clone(), &fixture).await {
+    let (handle, compressed, mut events) = match connect(opts, endpoint.clone(), &fixture).await {
         Ok(h) => h,
         Err(e) => {
             event(
@@ -265,7 +271,6 @@ pub async fn run(
         vec![("version", json!(version)), ("url", json!(url))],
     );
 
-    let mut events = handle.events();
     let lost = async {
         loop {
             match events.recv().await {
