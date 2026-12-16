@@ -92,7 +92,7 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 - Full and enums fixtures (2.1): a period with `phaseToUse` gets `numberPhases` 1 instead of losing `phaseToUse` (K01.FR.19), so NotifyChargingLimit, NotifyEVChargingSchedule and ReportChargingProfiles send it again. The fixture rules (generation and validate-fixtures) leave vendor content alone (`customData`, the data of a DataTransfer).
 - More smoke and self-test checks:
   - `reconnect.loop-*` holds to its 90 s after the CSMS or the network is back, measured, not counted in attempts;
-  - the CSMS Basic-authentication cases fail when the probe cannot connect, instead of counting that as a refusal;
+  - the CSMS Basic-authentication cases fail when the probe cannot connect, or when the CSMS keeps the connection open without answering for 10 s, instead of counting that as a refusal; the same holds for the judged handshake cases (`upgrade`, `refuse`, `no-agreement`);
   - the station's handshake must be HTTP/1.1 or later (RFC 6455 §4.1), compared as numbers.
 
 ---

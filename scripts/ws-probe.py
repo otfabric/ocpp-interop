@@ -1456,7 +1456,8 @@ def malformed_battery(conn, version, target, reopen=None):
 
 def raw_handshake(url, subprotocol, headers, ca=None):
     """The HTTP status of a WebSocket handshake with these extra headers
-    (a list of (name, value)), 0 when the connection closed without one."""
+    (a list of (name, value)), 0 when the connection closed without one.
+    Raises TimeoutError when the peer keeps it open without an answer."""
     u = urllib.parse.urlsplit(url)
     sock = socket.create_connection((u.hostname, u.port or 80), timeout=TIMEOUT)
     if u.scheme == "wss":
@@ -1476,6 +1477,10 @@ def raw_handshake(url, subprotocol, headers, ca=None):
             if not data:
                 return 0
             buf += data
+    except TimeoutError:
+        # Silent with the connection open: neither an answer nor a refusal.
+        sock.close()
+        raise
     except (OSError, ssl.SSLError):
         try:
             sock.close()
@@ -1525,9 +1530,11 @@ def auth_csms(args):
         try:
             status = raw_handshake(url, args.subprotocol, headers, args.ca)
         except OSError as e:
-            # No connection (TCP or TLS), so no request was judged: not a
-            # refusal. A close after the request (status 0) is one.
-            out(name, False if expect in ("accept", "refuse") else None, f"could not connect: {e}")
+            # No connection (TCP or TLS), or no answer and no close within
+            # TIMEOUT: not a refusal. A close after the request (status 0) is
+            # one.
+            why = f"no answer and no close in {TIMEOUT:g} s" if isinstance(e, TimeoutError) else f"could not connect: {e}"
+            out(name, False if expect in ("accept", "refuse") else None, why)
             time.sleep(0.3)
             continue
         got = "accepted (101)" if status == 101 else (f"refused with HTTP {status}" if status else "closed without a status")
@@ -1632,7 +1639,8 @@ def auth_station(args):
 # a status other than 101 is no WebSocket.
 
 def http_exchange(url, request_lines, ca=None, body_after=b""):
-    """Send the request lines; (status, headers, sock or None)."""
+    """Send the request lines; (status, headers, sock, rest). Raises
+    TimeoutError when the peer keeps the connection open without an answer."""
     u = urllib.parse.urlsplit(url)
     sock = socket.create_connection((u.hostname, u.port or 80), timeout=TIMEOUT)
     if u.scheme == "wss":
@@ -1648,6 +1656,9 @@ def http_exchange(url, request_lines, ca=None, body_after=b""):
             if not data:
                 break
             buf += data
+    except TimeoutError:
+        sock.close()
+        raise
     except (OSError, ssl.SSLError):
         pass
     head, _, rest = buf.partition(b"\r\n\r\n")
@@ -1707,7 +1718,10 @@ def handshake_csms(args):
         try:
             status, hdr, sock, rest = http_exchange(args.url, lines, args.ca)
         except OSError as e:
-            out(name, False if expect == "upgrade" else None, f"no connection: {e}")
+            # No connection, or no answer and no close within TIMEOUT: a
+            # judged case fails; an observation records it.
+            why = f"no answer and no close in {TIMEOUT:g} s" if isinstance(e, TimeoutError) else f"no connection: {e}"
+            out(name, False if expect in ("upgrade", "refuse", "no-agreement") else None, why)
             return
         chosen = hdr.get("sec-websocket-protocol")
         offered = [l.split(":", 1)[1].strip() for l in lines if l.lower().startswith("sec-websocket-protocol:")]
