@@ -1780,7 +1780,11 @@ def handshake_csms(args):
     run("connection-lower-case", req(connection="upgrade"), "upgrade")
     run("origin-header", req(extra=["Origin: http://ocpp-interop.invalid"]), "record")
     run("unknown-header", req(extra=["X-OCPP-Interop: 1"]), "upgrade")
-    run("websocket-version-8", req(wsv="8"), "refuse")
+    # RFC 6455 §4.4 lets a server speak more versions than 13 (its example
+    # names 13, 8 and 7): 8 is recorded; a version nobody speaks (25, the
+    # example of §4.4) is refused.
+    run("websocket-version-8", req(wsv="8"), "record")
+    run("websocket-version-unknown", req(wsv="25"), "refuse")
     run("no-websocket-version", req(wsv=None), "refuse")
     run("no-key", req(key=""), "refuse")
     run("key-not-16-bytes", req(key=base64.b64encode(b"short").decode()), "refuse")
@@ -1795,8 +1799,9 @@ def handshake_csms(args):
     def connect():
         return handshake_client(args.url, args.subprotocol, args.user, args.password)
     framing_csms(args, connect)
-    # The version-8 refusal names the versions the server speaks (§4.4).
-    lines, _ = req(wsv="8")
+    # The refusal of an unknown version names the versions the server speaks
+    # (§4.4).
+    lines, _ = req(wsv="25")
     try:
         status, hdr, sock, _ = http_exchange(args.url, lines, args.ca)
         sock.close()

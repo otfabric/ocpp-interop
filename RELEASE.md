@@ -94,6 +94,8 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
   - `reconnect.loop-*` holds to its 90 s after the CSMS or the network is back, measured, not counted in attempts;
   - the CSMS Basic-authentication cases fail when the probe cannot connect, or when the CSMS keeps the connection open without answering for 10 s, instead of counting that as a refusal; the same holds for the judged handshake cases (`upgrade`, `refuse`, `no-agreement`);
   - the station's handshake must be HTTP/1.1 or later (RFC 6455 §4.1), compared as numbers.
+  - The citrineos README says why an Authorize with a contract `certificate` gets `InternalError`: CitrineOS validates it through a V2G client the adapter does not configure.
+  - `handshake.csms.websocket-version-8` is recorded, not judged: RFC 6455 §4.4 lets a server speak more versions than 13 (its example names 13, 8 and 7). The new `websocket-version-unknown` sends version 25 (the example of §4.4), which a CSMS must refuse, and the `version-refusal-names-13` observation uses that refusal. The known-bug entry of ws (#116) no longer names version 8.
 
 ---
 
