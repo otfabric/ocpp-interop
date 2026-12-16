@@ -119,7 +119,10 @@ with reason `unknown-station`, `authentication` or `subprotocol`).
     It refuses an ISO14443 token that is not 8 or 14 hexadecimal characters
     with `PropertyConstraintViolation` (OCPP 2.x defines ISO14443 as a 4 or 7
     byte UID in hexadecimal); the baseline's tokens are valid ones since
-    v0.4.0.
+    v0.4.0. An Authorize with a contract `certificate` (the `full` fixture)
+    gets CALLERROR `InternalError` ("V2G client not initialized"): CitrineOS
+    validates the chain through its V2G client, which is not configured here
+    ([certificate-authority.ts](https://github.com/citrineos/citrineos-core/blob/4fd7599b91c2fb6e6065e7c9b94be69880cced27/packages/ocpp/src/services/certificate/certificate-authority.ts#L174-L178)).
   - NotifyCustomerInformation, NotifyDisplayMessages:
     `PropertyConstraintViolation` for a `requestId` CitrineOS did not send.
   - SignCertificate: `FormatViolation` (CitrineOS parses the CSR).
