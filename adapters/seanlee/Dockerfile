@@ -18,18 +18,18 @@ ARG BASE_REGISTRY=docker.io/library
 # golang:1.27.2-trixie and debian:trixie-slim, multi-arch indexes
 # (linux/amd64 and linux/arm64).
 ARG GOLANG_DIGEST=sha256:47667934874913a449b96faa7ef4777fa285d9ec29126ee80ed61c45b7cccf0e
-ARG DEBIAN_DIGEST=sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the adapter, seanlee0923/ocpp linked in
 # ---------------------------------------------------------------------------
 FROM ${BASE_REGISTRY}/golang:1.27.2-trixie@${GOLANG_DIGEST} AS build
 
-# The release pin: tag v0.3.0 of seanlee0923/ocpp, which is the Go module
+# The release pin: tag v0.9.1 of seanlee0923/ocpp, which is the Go module
 # version, and its commit. A candidate build ("make candidate-seanlee
 # CANDIDATE_VERSION=... CANDIDATE_SHA=...") overrides both.
-ARG UPSTREAM_VERSION=v0.3.0
-ARG UPSTREAM_SHA=7e3759d106605a11e4e3f1ce45fc44e6f595cd3c
+ARG UPSTREAM_VERSION=v0.9.1
+ARG UPSTREAM_SHA=b0c81e2e7191e157f163e5f0790083bfc2b2a65d
 ARG ADAPTER_VERSION=dev
 ARG GOPROXY=https://proxy.golang.org
 

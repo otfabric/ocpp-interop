@@ -19,19 +19,19 @@
 ARG BASE_REGISTRY=docker.io/library
 # rust:1.99.1-slim-trixie and debian:trixie-slim, multi-arch indexes
 # (linux/amd64 and linux/arm64).
-ARG RUST_DIGEST=sha256:7eab7ce19273ce785e0ca7578bdf7bc1fcbae621775a8197379a04c9f6e03cd5
-ARG DEBIAN_DIGEST=sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+ARG RUST_DIGEST=sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7
+ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # ---------------------------------------------------------------------------
 # Stage 1: build the adapter, ocpp-kit linked in
 # ---------------------------------------------------------------------------
 FROM ${BASE_REGISTRY}/rust:1.99.1-slim-trixie@${RUST_DIGEST} AS build
 
-# The release pin: ocpp-kit 0.3.0 from crates.io and the commit of its tag
-# v0.3.0. A candidate build ("make candidate-ocppkit CANDIDATE_VERSION=...
+# The release pin: ocpp-kit 0.9.0 from crates.io and the commit of its tag
+# v0.9.0. A candidate build ("make candidate-ocppkit CANDIDATE_VERSION=...
 # CANDIDATE_SHA=...") overrides both.
-ARG UPSTREAM_VERSION=0.3.0
-ARG UPSTREAM_SHA=b64ce83ab46c742dfbd99e925cd0acfacbf2ddc9
+ARG UPSTREAM_VERSION=0.9.0
+ARG UPSTREAM_SHA=83baa6d67dbbbf879353ce4cda95b55881d23a0b
 ARG ADAPTER_VERSION=dev
 
 ENV CARGO_TERM_COLOR=never CARGO_NET_RETRY=5

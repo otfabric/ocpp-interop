@@ -68,6 +68,13 @@ out with `SendRequestAsync`, which validates it first (`invalid-request`
 when that fails). The response is the response type ocpp-go parsed,
 written back with `encoding/json`.
 
+Date-times: ocpp-go writes every `DateTime` with the package variable
+`DateTimeFormat` of `ocpp1.6/types` and `ocpp2.0.1/types`, `time.RFC3339`
+by default, which drops the fraction of a second (a sample's
+`10:00:00.123Z` would go out as `10:00:00Z`). The adapter sets both to
+`time.RFC3339Nano` at start-up, so a date-time keeps the fraction it
+carries and a whole second is written without one.
+
 Server: `ws.Server` on the port, serving every path; ocpp-go takes the
 station identity from the last path segment. The adapter's
 `CheckClientHandler` refuses identities the fixture does not list and, with
@@ -100,6 +107,24 @@ not run its station with it. `ws.Client` does not expose whether compression
 was negotiated: the station's `connection-opened` has `compression` `null`
 with `--compression` (`false` without); the server's is always `false`.
 
+## Identities, reconnection and message sizes (contract 0.9)
+
+- **Duplicate identities: `reject-new`.** ocpp-go's `ws.Server.wsHandler`
+  ([ws/websocket.go](https://github.com/lorenzodonini/ocpp-go/blob/a1eec917af884db0585752f909a61893aa667480/ws/websocket.go#L550-L561))
+  upgrades a connection whose identity already has an open one and closes
+  it at once with 1008; the open one keeps serving. The adapter keys its
+  sessions by connection, so the close of an old connection never removes a
+  newer one under the same identity.
+- **Reconnect.** ocpp-go's `ws.Client` re-dials by itself after a lost
+  connection (`Client.handleReconnection`): it waits 10 s plus 0 to 15 s,
+  and after each of the first 4 failed attempts doubles the wait and adds 0
+  to 15 s. `client run --reconnect` keeps the process, reports each
+  connection's `connection-opened` and `connection-closed`, and `call` uses
+  the current connection. A connection lost without a close is noticed when
+  no pong arrives within ocpp-go's `PongWait` (60 s, pings every 54 s).
+- **Large messages.** ocpp-go never calls gorilla/websocket's
+  `SetReadLimit`, so both roles read messages of any size.
+
 ## Actions
 
 ocpp-go v0.19.0 has a feature, with request and response types, for every
@@ -128,8 +153,8 @@ These are listed in the `notes` of the capabilities and in
   check that the server accepted it. The server does not see the close code
   of a connection; the station sees it only for a connection the CSMS
   closes.
-- After a lost connection the station would reconnect by itself; the
-  contract's `client run` reports the loss and exits 1 instead.
+- After a lost connection the station reconnects by itself. `client run`
+  reports the loss and exits 1, unless `--reconnect` is given (below).
 - No compression at the CSMS (above).
 
 ## Known upstream defects
@@ -168,3 +193,23 @@ evidence:
 - OCPP 2.0.1 `NotifyReportRequest` declares `tbc` as a `bool` with
   `omitempty`, so the station cannot send an explicit `"tbc": false`; the
   field is left out (false is its default).
+- Validation stricter than the OCA 2.0.1 schemas: a negative
+  `UnitOfMeasure.multiplier` (`gte=0`), a `ClearChargingProfile` criterion
+  `stackLevel` 0 (`gt=0`), an empty `idToken` of any type but
+  `NoAuthorization`, and an empty `SetVariableData.attributeValue` are
+  refused when sent and answered with a CALLERROR when received.
+  `GetCertificateStatusResponse.status` is typed as `GenericStatus`
+  (`Accepted`, `Rejected`, where the schema has `Accepted`, `Failed`), and
+  `UploadLogStatus` lacks `AcceptedCanceled`.
+- Fields the OCA 2.0.1 types have and ocpp-go's lack, dropped in both
+  directions: `statusInfo` of `GetReportResponse`, `GetLogResponse`,
+  `GetMonitoringReportResponse`, `GetDisplayMessagesResponse` and
+  `ClearMonitoringResult`; `evseId` of `IdTokenInfo` and `additionalInfo`
+  of `groupIdToken`; `phaseToUse` of `ChargingSchedulePeriod`; and
+  `customData` everywhere.
+- Values `encoding/json` leaves out: `"data": null` in a 2.0.1
+  `DataTransfer` (`omitempty` on an `interface{}`), an empty 1.6
+  `localAuthorizationList` and an empty 1.6 `configurationKey`
+  (`omitempty` on a slice), and `GetInstalledCertificateIdsRequest`
+  writes an unset `certificateType` as `null`, which the schema does not
+  allow.

@@ -34,7 +34,7 @@ public final class Main {
           "                      [--security-profile N] [--tls-dir DIR] [--ready-file PATH] [--control-socket PATH]",
           "  ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]",
           "                      [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]",
-          "                      [--ready-file PATH] [--control-socket PATH]",
+          "                      [--reconnect] [--ready-file PATH] [--control-socket PATH]",
           "  ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]",
           "                      [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]",
           "                      [--timeout-ms N]",
@@ -171,7 +171,7 @@ public final class Main {
   }
 
   /** Flags without a value (docs/CONTAINER_CONTRACT.md, Commands). */
-  static final Set<String> SWITCHES = Set.of("compression");
+  static final Set<String> SWITCHES = Set.of("compression", "reconnect");
 
   static Flags flags(List<String> args, Set<String> known) throws UsageException {
     Flags flags = new Flags();
@@ -324,6 +324,10 @@ public final class Main {
     server.addProperty("supported", true);
     server.add("sends", array(csmsSends));
     server.add("handles", array(csmsHandles));
+    // Contract 0.9: the upstream keeps every connection, the adapter sends on
+    // the newest (ServerCommand, newSession and lostSession).
+    server.addProperty("duplicateIdentity", "allow-both");
+    server.addProperty("duplicateRouting", "newest");
     JsonObject features = new JsonObject();
     JsonArray profiles = new JsonArray();
     profiles.add(0);
@@ -336,6 +340,7 @@ public final class Main {
     features.addProperty("callResultError", false);
     features.addProperty("fixtureCallErrors", false);
     features.addProperty("messageIds", false);
+    features.addProperty("largeMessages", true);
     List<String> notes = new ArrayList<>();
     notes.add(
         "Java-OCA-OCPP answers a CALL with a CALLERROR only on its own terms (NotImplemented for an "
@@ -382,6 +387,20 @@ public final class Main {
           "The 2.0.1 server refuses Basic credentials whose password is not 16 to 40 bytes long before "
               + "the adapter sees them (no connection-rejected event).");
     }
+    notes.add(
+        "Duplicate identities (contract 0.9): allow-both, newest. The upstream has no notion of an identity "
+            + "with an open connection: WebSocketListener and MultiProtocolWebSocketListener open a session for "
+            + "every handshake that authenticateSession lets through, and Server keeps its sessions by UUID, so "
+            + "a second connection under an identity leaves the first one open. The adapter sends the CSMS's "
+            + "CALLs on the newest open session of the identity; when it closes, on the newest that is still "
+            + "open. A session that closes takes only its own entry out of the adapter's registry.");
+    notes.add(
+        "No client.reconnect (contract 0.9): JSONClient and MultiProtocolJSONClient do not reconnect by "
+            + "themselves (WebSocketTransmitter and MultiProtocolWebSocketTransmitter only report the close), "
+            + "so client run --reconnect exits 5.");
+    notes.add(
+        "Large messages (contract 0.9): Java-WebSocket 1.6.0's Draft_6455, which the upstream builds "
+            + "without a limit, accepts frames and messages of up to Integer.MAX_VALUE bytes in both roles.");
     JsonObject document = new JsonObject();
     document.add("client", client);
     document.add("server", server);

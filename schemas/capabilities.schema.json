@@ -44,6 +44,22 @@
         "securityProfiles": {
           "type": "array", "items": {"enum": [0, 1, 2, 3]}, "uniqueItems": true,
           "description": "Contract 0.7: the security profiles of this role, when they are not all of features.securityProfiles (a station that cannot connect without credentials)"
+        },
+        "duplicateIdentity": {
+          "enum": ["replace", "reject-new", "allow-both"],
+          "description": "Contract 0.9, server: what the upstream CSMS does with a connection under an identity that already has an open one: closes the old one, refuses the new one, or keeps both. OCPP does not say; this is the upstream's documented behaviour, tested as robustness, not conformance. Absent: not declared, not tested"
+        },
+        "duplicateRouting": {
+          "enum": ["newest", "oldest"],
+          "description": "Contract 0.9, server with duplicateIdentity allow-both: the connection the CSMS sends its CALLs on"
+        },
+        "callTimeoutSeconds": {
+          "type": "integer", "minimum": 1,
+          "description": "Contract 0.9: the upstream gives up a CALL it sent only after this many seconds, whatever the --timeout-ms of call (the adapter cannot set it per CALL), and sends no other CALL on that connection before (Part 4 §4.1.1). The smoke test waits for it before the CALL after a timeout. Absent: the upstream's timeout is the --timeout-ms of the call"
+        },
+        "reconnect": {
+          "type": "boolean",
+          "description": "Contract 0.9, client: client run --reconnect re-dials, with the upstream's own reconnection, after its connection is lost. Absent or false: not tested"
         }
       }
     },
@@ -60,7 +76,8 @@
             "securityProfiles": {"type": "array", "items": {"enum": [0, 1, 2, 3]}, "uniqueItems": true},
             "compression": {"type": "boolean", "description": "permessage-deflate (RFC 7692)"},
             "send": {"type": "boolean", "description": "OCPP 2.1 SEND frames (message type 6)"},
-            "callResultError": {"type": "boolean", "description": "OCPP 2.1 CALLRESULTERROR frames (message type 5)"}
+            "callResultError": {"type": "boolean", "description": "OCPP 2.1 CALLRESULTERROR frames (message type 5)"},
+            "largeMessages": {"type": "boolean", "description": "Receives messages of at least 128 KiB in both roles; absent means true (contract 0.9)"}
           },
           "additionalProperties": {"type": "boolean"}
         },

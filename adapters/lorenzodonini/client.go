@@ -32,7 +32,7 @@ func commandClient(args []string) error {
 	known := []string{"version", "url", "station", "fixture", "security-profile", "tls-dir", "compression",
 		"connect-timeout-ms", "timeout-ms"}
 	if run {
-		known = append(known, "hold-ms", "ready-file", "control-socket")
+		known = append(known, "hold-ms", "ready-file", "control-socket", "reconnect")
 	} else {
 		known = append(known, "payload")
 	}
@@ -130,7 +130,7 @@ func commandClient(args []string) error {
 	connectTimeout := time.Duration(connectTimeoutMs) * time.Millisecond
 	if run {
 		return exitCode(clientRun(version, base, fullURL, station, fx, opts, connectTimeout, holdMs,
-			f.get("ready-file", readyFile), f.get("control-socket", controlSocket)))
+			f.has("reconnect"), f.get("ready-file", readyFile), f.get("control-socket", controlSocket)))
 	}
 
 	started := time.Now()
@@ -140,7 +140,7 @@ func commandClient(args []string) error {
 		doc = resultDoc{version: version, operation: action, request: payload, errCode: "connect-failed",
 			errMsg: fmt.Sprintf("%s: %v", fullURL, err)}
 	} else {
-		doc = conn.e.execute(station, action, payload, timeoutMs, conn.send, conn.closed)
+		doc = conn.e.execute(station, action, payload, timeoutMs, conn.send, conn.current())
 		conn.stop()
 	}
 	doc.elapsedMs = time.Since(started).Milliseconds()
@@ -148,15 +148,28 @@ func commandClient(args []string) error {
 	return exitCode(exitCodeOf(doc.errCode))
 }
 
-// stationConn is an open connection of a station.
+// stationConn is a station's connection. ocpp-go's ws.Client re-dials by
+// itself after a lost connection; closed is the channel of the current
+// connection, replaced when ocpp-go reports a reconnection.
 type stationConn struct {
 	e      *endpoint
 	send   sendFunc
 	stop   func()
-	closed chan struct{}
 	mu     sync.Mutex
+	closed chan struct{} // closed when the current connection closes
 	code   any
 	reason any
+	// With client run --reconnect: called, outside mu, for each connection
+	// that closes and each that ocpp-go opens again.
+	onClosed func(code, reason any)
+	onOpened func()
+}
+
+// current is the closed channel of the current connection.
+func (c *stationConn) current() chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
 }
 
 // connectOptions are the transport settings of a station.
@@ -179,6 +192,15 @@ func connectStation(version, base, station string, fx *fixture, opts connectOpti
 	}
 	timeouts := ws.NewClientTimeoutConfig()
 	timeouts.HandshakeTimeout = connectTimeout
+	// Re-dial back-off (used only by client run --reconnect; without it the
+	// station exits on the first loss): 5 s plus 0 to 5 s, doubled plus 0 to
+	// 5 s after each of the first 3 failed attempts, then kept, so no wait
+	// exceeds 115 s. ocpp-go's defaults (10 s, 15 s, 5 times) reach 305 s,
+	// past the harness's 150 s per phase. The OCPP text leaves the values to
+	// the station's configuration.
+	timeouts.RetryBackOffWaitMinimum = 5 * time.Second
+	timeouts.RetryBackOffRandomRange = 5
+	timeouts.RetryBackOffRepeatTimes = 3
 	wsClient.SetTimeoutConfig(timeouts)
 	if opts.profile == 1 || opts.profile == 2 {
 		wsClient.SetBasicAuth(station, fx.password(station))
@@ -233,21 +255,40 @@ func connectStation(version, base, station string, fx *fixture, opts connectOpti
 		cs.SetTransactionsHandler(h)
 		conn.send, start, conn.stop = cs.SendRequestAsync, cs.Start, cs.Stop
 	}
-	// A connection that the CSMS closes, or that breaks. (ocpp-go would then
-	// reconnect by itself; the contract's station reports it and stops.)
-	var once sync.Once
+	// A connection that the CSMS closes, or that breaks. ocpp-go's ws.Client
+	// then re-dials by itself (Client.handleReconnection, with its back-off)
+	// and reports a new connection as reconnected. Without --reconnect the
+	// contract's station reports the loss and stops before that.
 	client.SetOnDisconnectedHandler(func(err error) {
-		once.Do(func() {
-			conn.mu.Lock()
-			var closeErr *websocket.CloseError
-			if errors.As(err, &closeErr) {
-				conn.code, conn.reason = closeErr.Code, closeErr.Text
-			} else {
-				conn.code, conn.reason = websocket.CloseAbnormalClosure, ""
-			}
+		conn.mu.Lock()
+		select {
+		case <-conn.closed:
 			conn.mu.Unlock()
-			close(conn.closed)
-		})
+			return
+		default:
+		}
+		var closeErr *websocket.CloseError
+		if errors.As(err, &closeErr) {
+			conn.code, conn.reason = closeErr.Code, closeErr.Text
+		} else {
+			conn.code, conn.reason = websocket.CloseAbnormalClosure, ""
+		}
+		code, reason, notify := conn.code, conn.reason, conn.onClosed
+		close(conn.closed)
+		conn.mu.Unlock()
+		if notify != nil {
+			notify(code, reason)
+		}
+	})
+	client.SetOnReconnectedHandler(func() {
+		conn.mu.Lock()
+		conn.closed = make(chan struct{})
+		conn.code, conn.reason = nil, nil
+		notify := conn.onOpened
+		conn.mu.Unlock()
+		if notify != nil {
+			notify()
+		}
 	})
 	if err := start(base); err != nil {
 		return nil, err
@@ -256,7 +297,7 @@ func connectStation(version, base, station string, fx *fixture, opts connectOpti
 }
 
 func clientRun(version, base, fullURL, station string, fx *fixture, opts connectOptions, connectTimeout time.Duration,
-	holdMs int64, ready, controlPath string) int {
+	holdMs int64, reconnect bool, ready, controlPath string) int {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
 	conn, err := connectStation(version, base, station, fx, opts, connectTimeout, true)
@@ -272,10 +313,27 @@ func clientRun(version, base, fullURL, station string, fx *fixture, opts connect
 		compression = false
 	}
 	event("connection-opened", station, "subprotocol", nil, "remote", fullURL, "compression", compression)
-	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
-		timeoutMs int64) resultDoc {
+	if reconnect {
+		// ocpp-go keeps re-dialling; each connection reports its open and
+		// its close. The handlers run on ocpp-go's goroutines.
+		conn.mu.Lock()
+		conn.onClosed = func(code, reason any) { event("connection-closed", station, "code", code, "reason", reason) }
+		conn.onOpened = func() {
+			event("connection-opened", station, "subprotocol", nil, "remote", fullURL, "compression", compression)
+		}
 		select {
 		case <-conn.closed:
+			// Closed before the handler was set.
+			event("connection-closed", station, "code", conn.code, "reason", conn.reason)
+		default:
+		}
+		conn.mu.Unlock()
+	}
+	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
+		timeoutMs int64) resultDoc {
+		closed := conn.current()
+		select {
+		case <-closed:
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: "the connection is closed"}
 		default:
@@ -284,7 +342,7 @@ func clientRun(version, base, fullURL, station string, fx *fixture, opts connect
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: fmt.Sprintf("no open connection for station %q", *wanted)}
 		}
-		return conn.e.execute(station, action, payload, timeoutMs, conn.send, conn.closed)
+		return conn.e.execute(station, action, payload, timeoutMs, conn.send, closed)
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "client: cannot open the control socket %s: %v\n", controlPath, err)
@@ -301,15 +359,34 @@ func clientRun(version, base, fullURL, station string, fx *fixture, opts connect
 	if holdMs > 0 {
 		hold = time.After(time.Duration(holdMs) * time.Millisecond)
 	}
+	var lostC <-chan struct{}
+	if !reconnect {
+		lostC = conn.current()
+	}
 	lost := false
 	select {
 	case <-signals:
 	case <-hold:
-	case <-conn.closed:
+	case <-lostC:
 		lost = true
 	}
 	_ = os.Remove(ready)
 	control.Close()
+	if reconnect {
+		conn.mu.Lock()
+		conn.onClosed, conn.onOpened = nil, nil
+		closed := conn.closed
+		conn.mu.Unlock()
+		select {
+		case <-closed:
+			// Its close is reported; ocpp-go may be waiting to re-dial,
+			// which stop ends.
+			conn.stop()
+			event("stopped", "")
+			return 0
+		default:
+		}
+	}
 	if lost {
 		conn.mu.Lock()
 		event("connection-closed", station, "code", conn.code, "reason", conn.reason)

@@ -1,6 +1,6 @@
 # Container contract
 
-Version: **0.8 (draft)**. `contract_version` in [versions.yaml](../versions.yaml).
+Version: **0.9 (draft)**. `contract_version` in [versions.yaml](../versions.yaml).
 
 > Implemented by `mobilityhouse`, `chargetime` and `lorenzodonini` for OCPP
 > 1.6J and 2.0.1, and by `mobilityhouse` for OCPP 2.1, with security
@@ -37,6 +37,7 @@ compatible line and changes only with the major version.
 - [OCPP 2.1: SEND and CALLRESULTERROR](#ocpp-21-send-and-callresulterror)
 - [Transport security](#transport-security)
 - [Compression](#compression)
+- [Identities, reconnection and message sizes](#identities-reconnection-and-message-sizes)
 - [Events](#events)
 - [Result document](#result-document)
 - [`print-capabilities`](#print-capabilities)
@@ -55,7 +56,7 @@ compatible line and changes only with the major version.
 | Default command | `server --version 1.6` |
 | Protocol | OCPP-J over WebSocket: `ws://` with security profiles 0 and 1, `wss://` (TLS) with profiles 2 and 3, with keys and certificates the test generates and mounts at runtime ([Transport security](#transport-security)) |
 | Port | 9000/tcp |
-| Path | `/ocpp/<station identity>`; a server takes the identity from the last path segment |
+| Path | `/ocpp/<station identity>`; a server takes the identity from the last path segment ([Identities, reconnection and message sizes](#identities-reconnection-and-message-sizes)) |
 | User | non-root, uid 10001 |
 | Fixtures | `/fixtures/<version>/<name>/fixture.json`, baked in; mount over `/fixtures` to replace, or pass `--fixture` |
 | Readiness file | `/run/ocpp-interop/ready` |
@@ -180,6 +181,7 @@ answers CALLs the CSMS sends meanwhile from the fixture.
 | `--connect-timeout-ms N` | 5000 | Upper bound for the WebSocket handshake |
 | `--timeout-ms N` | 10000 | Upper bound for the CALL of `client <Action>` |
 | `--hold-ms N` | 0 | `client run`: disconnect after N ms; 0 means until SIGTERM |
+| `--reconnect` | off | `client run`, contract 0.9, with `client.reconnect`: when the connection is lost, re-dial with the upstream's own reconnection (its back-off), instead of exiting 1; each connection reports `connection-opened` and `connection-closed`. An adapter whose upstream does not reconnect by itself declares no `reconnect` and exits 5: a loop in the adapter would test the adapter, not the upstream |
 | `--ready-file PATH` | `/run/ocpp-interop/ready` | `client run`: written once the connection is open |
 | `--control-socket PATH` | `/run/ocpp-interop/control.sock` | `client run`: control socket for [`call`](#call) |
 
@@ -206,6 +208,32 @@ and the result document.
 
 When no `server` or `client run` listens on the control socket, `call` writes
 nothing to stdout, a diagnostic to stderr, and exits 3.
+
+Concurrent `call`s (contract 0.9) are accepted, and each returns the result
+of its own CALL. On the wire the adapter sends them as its upstream does:
+OCPP-J 1.6 §4.1.1 says a sender SHOULD NOT, and 2.0.1 and 2.1 Part 4 §4.1.1
+SHALL NOT, send a CALL until the previous one is answered or has timed out
+(per connection; the timeout is the implementation's). A `call` that times
+out frees its CALL: the next `call` is sent, and a late answer to the one
+that timed out is not taken for it. The upstream's own response timeout
+should be the `--timeout-ms` of the call where the upstream lets the
+adapter set it; where it cannot, the adapter's `notes` say so, and a
+role that keeps a fixed timeout declares it in `callTimeoutSeconds`
+(contract 0.9): the smoke test then waits that long before the CALL that
+follows one that timed out.
+
+A CALLERROR comes back in `callError` as the peer sent it: its code, also
+one the version does not define, its description, also empty or not ASCII,
+and its details, nested JSON included (contract 0.9; the smoke test sends
+every code of the version).
+
+A CALL whose connection is lost while it waits returns `connection-lost`
+(or `timeout`), and one made with no connection `not-connected`, unless
+the upstream holds it for a later connection, in which case `call` waits
+for that connection's answer, up to `--timeout-ms`. Either way `call`
+returns within `--timeout-ms` and reports `ok` only for an answer the peer
+gave. Whether a stack queues or re-sends CALLs is its own: the smoke test
+records it (contract 0.9).
 
 ## `local-controller`
 
@@ -244,7 +272,14 @@ itself. Behaviour the self-tests check (Part 4 §6.2 and §6.3):
 - when the station closes its connection, the controller closes the CSMS
   leg (the CSMS writes `connection-closed`); when the CSMS goes away, the
   station's connection is closed;
-- with no CSMS to connect to, the station's handshake is refused.
+- with no CSMS to connect to, the station's handshake is refused;
+- (contract 0.9) messages of 60, 66 and 120 KiB from both ends, and CALLs
+  crossing, pass as they do between the two directly; the fixture's edge
+  stations (48 characters, every identifierString character) connect
+  through the controller beside the first, each under its own upstream
+  connection, and a CALL from the CSMS to an identity reaches that station
+  only (`v<version>.lc.size.*`, `.lc.crossing`, `.lc.stations`,
+  `.lc.routing`).
 
 Events ([Events](#events)): `ready` (`adapter`, `version`, `port`, `upstream`, `securityProfile`), one `relayed` per message, and `stopped`. The self-tests run every station through the controller to one CSMS, and every CSMS behind it from one station, with all the samples of both ends (`v<version>.lc.*` tests, with the controller as the result's `relay`).
 
@@ -368,7 +403,59 @@ is baked into an image (REQUIREMENTS.md R7.3).
 Private keys are unencrypted PKCS #8 (`-----BEGIN PRIVATE KEY-----`). Keys
 may be RSA (2048 bits or more) or ECDSA on P-256; adapters accept both.
 
-- **TLS**: version 1.2 or later, at both ends.
+- **TLS**: version 1.2 or later, at both ends: neither end completes a
+  TLS 1.0 or 1.1 handshake (2.0.1 and 2.1 Part 2 A00.FR.313 to .315; the
+  1.6 Security Whitepaper, edition 4, removed both). The smoke test offers a
+  server TLS 1.0 and 1.1 from the host through a published port, and has
+  the station connect to an openssl server on the host that offers TLS 1.1
+  at most (`host.docker.internal`). A refusal counts only beside a control:
+  the same endpoint, port and material complete a TLS 1.2 handshake; a
+  timeout or an unreachable port is no evidence.
+- **Cipher suites** (2.0.1 and 2.1 Part 2, as the OCA *Security Operations
+  Guide* v1.0, January 2026, appendix A §10.1.3, reproduces them in its
+  policy OCPP-TLS12-2020). Each suite is offered alone with TLS 1.2, so that
+  TLS 1.3 cannot hide it:
+
+  | Role | Requirement | Suites |
+  |---|---|---|
+  | CSMS | A00.FR.318, SHALL | `TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256` and `TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384` (with the ECDSA server certificate), `TLS_RSA_WITH_AES_128_GCM_SHA256` and `TLS_RSA_WITH_AES_256_GCM_SHA384` (with the RSA one) |
+  | Station | A00.FR.319, SHALL | both ECDSA suites, or both `TLS_RSA` suites |
+  | CSMS, station | "[New]", SHOULD | `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`, `TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384`: recorded, not judged |
+
+  The guide does not reproduce the suites of the 1.6 Security Whitepaper:
+  in 1.6 the suites are recorded, not judged. Where the upstream leaves
+  the TLS configuration to the application and the adapter builds it
+  (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime),
+  the adapter offers these suites, naming the TLS_RSA ones where the
+  platform no longer enables them by default (Go since 1.22, Python's
+  default cipher string, JDK 24 and later); where the upstream owns TLS,
+  what it offers is tested as it is.
+- **Certificates** are verified as RFC 5280 §6 has it, at both ends: a
+  certificate outside its validity period (expired, or not yet valid) does
+  not verify; a certificate from an intermediate CA verifies when the
+  intermediate is sent after it in `server.crt` or `client.crt` and only
+  the root is in `ca.crt`, and does not when it is not sent. A server may
+  refuse to start with a server certificate outside its validity period.
+- **Rotation** (contract 0.9). `ca.crt` may hold several CA certificates
+  (a CA rollover): a certificate that chains to any of them verifies, at
+  both ends. A station with `client.reconnect` verifies the server
+  certificate again at every connection: after a CSMS restart with a
+  renewed certificate (a new key, the same CA and names), or with one of a
+  new CA in its `ca.crt`, it connects; with an expired certificate, one of
+  a CA it does not trust, or TLS 1.1 at most, it does not, and it re-dials.
+  The smoke test meets one `client run --reconnect` with these in turn
+  (`scripts/ws-probe.py tls-csms`); the connections it completes are the
+  controls of the ones it refuses. With profile 3 a CSMS accepts a renewed
+  client certificate of the same identity.
+- **Security events.** The station "SHALL terminate the connection and
+  trigger an InvalidTLSVersion security event" when the CSMS offers only
+  TLS older than 1.2 (A00.FR.315), and an InvalidTLSCipherSuite event for a
+  legacy suite (A00.FR.322, .323), as the OCA *Security Operations Guide*
+  reproduces them. Whether and when the station reports such an event to
+  the CSMS (SecurityEventNotification) is in the Part 2 appendices, which
+  the test does not have: the SecurityEventNotifications a station sends
+  after the refused connections above are recorded, not judged. A library
+  that leaves security events to the application sends none.
 - **The station** connects to a `wss://` URL, trusts only the certificates
   of `ca.crt`, and verifies that the server's certificate names the host of
   the URL (a DNS name or an IP address in its subject alternative names).
@@ -423,6 +510,50 @@ negotiated in the handshake.
 - `connection-opened` reports whether compression was negotiated where the
   upstream exposes it ([Events](#events)).
 
+## Identities, reconnection and message sizes
+
+**Identities.** A station identity may be any identity the fixture lists.
+The fixtures list, after their first station, two at the edges of what
+OCPP 2.x allows (Part 4 §3.1.1: an identifierString of at most 48
+characters, without ":"), which are valid in 1.6 too (OCPP-J 1.6 §3.1.1):
+one of 48 characters, and `OT-FABRIC-TEST*_=+|@.003`, with every other
+character of the identifierString set.
+
+- **The station** percent-encodes the identity in the URL where RFC 3986
+  needs it (`|` becomes `%7C`), and sends it as it is as the HTTP Basic
+  authentication user name.
+- **The CSMS** decodes the last path segment (a `+` stays a `+`: it is a
+  path, not a query), accepts the identity when the fixture lists it, and
+  reports it decoded in its events (`.station`).
+
+**Reconnecting.** A station reconnects under the same identity (2.x
+Part 4 §5.4). A CSMS accepts that new connection once the old one has
+closed, with or without a WebSocket close (a station whose process ends
+closes TCP without one), reports the close of the old one as
+`connection-closed`, and sends its CALLs on the new one. A station with
+`client.reconnect` re-dials by itself, its process kept, after the CSMS
+restarts and after its network has been gone for 20 s (packets dropped,
+nothing closed): CALLs from both ends work again within 90 s.
+
+**Duplicate identities.** What a CSMS does with a new connection under an
+identity that still has an open one OCPP does not say. A server declares
+its upstream's documented policy in `server.duplicateIdentity` of the
+version: `replace` (the old connection is closed, the new one serves),
+`reject-new` (the new one is refused, the old one serves) or `allow-both`
+(both stay open; `server.duplicateRouting`, `newest` or `oldest`, names the
+connection the CSMS sends its CALLs on). The test checks the declared
+policy and the cleanup races around it, as robustness, not conformance: a
+replaced connection's cleanup must not take the new one down, also when the
+old one was cut off without a close; a connection with a wrong password
+under the identity is refused and never evicts the authenticated one,
+whatever the policy. A server without the field is not tested.
+
+**Message sizes.** OCPP sets no maximum message size. An adapter receives
+a message of at least 128 KiB in either role, the frame of which needs a
+64-bit WebSocket payload length (RFC 6455 §5.2), unless it declares
+`features.largeMessages` `false` for the version: then the test sends it no
+message over 63 KiB, and its `notes` name the upstream limit.
+
 ## Events
 
 `server`, `client run` and `local-controller` write [JSON Lines](https://jsonlines.org/) to
@@ -437,7 +568,7 @@ stdout. Every event has these fields:
 | `ready` | server: `adapter`, `version`, `port`, `fixture`, `securityProfile`; `client run`: `version`, `url` |
 | `connection-opened` | `subprotocol`, `remote`; `compression` (`true` or `false`: permessage-deflate negotiated; `null` where the upstream does not expose it) |
 | `connection-rejected` | `reason` (`unknown-station`, `authentication`, `subprotocol`), `remote` |
-| `connection-failed` | `client run` only: `url`, `detail` |
+| `connection-failed` | `client run` only: `url`, `detail`; with `--reconnect`, after the first connection, a re-dial that failed (the process keeps running), where the upstream reports one |
 | `connection-closed` | `code`, `reason` |
 | `call-received` | `messageId`, `action`, `payload` |
 | `call-answered` | `messageId`, `action`, `payload` or `error` |
@@ -548,28 +679,51 @@ from what the image serves. A fixture the image does not have exits 1.
 | Gap | Adapter |
 |---|---|
 | Compression (`features.compression`) | lorenzodonini: ocpp-go's `ws.Server` creates its WebSocket upgrader without compression and does not expose it, so the CSMS cannot accept it ([source](https://github.com/lorenzodonini/ocpp-go/blob/a1eec917af884db0585752f909a61893aa667480/ws/websocket.go#L284-L320)); its station offers it with `--compression`. chargetime, OCPP 1.6: JSONServer and JSONClient have no extensions ([source](https://github.com/ChargeTimeEU/Java-OCA-OCPP/blob/f27fe5bfb03e01491100597d6859080f5ae07545/ocpp-v1_6-json/src/main/java/eu/chargetime/ocpp/JSONServer.java#L70)). chargetime, OCPP 2.0.1: declared, but Java-WebSocket 1.6.0 keeps its compression context against what it announces, in both roles (tests/known-bugs.tsv). cbsigma: `chargepoint.Config` cannot offer permessage-deflate (`client --compression` exits 5); its CSMS accepts it. seanlee: neither role negotiates it (gorilla/websocket without `EnableCompression`); `client --compression` exits 5 |
-| `compression` in `connection-opened` | chargetime: not exposed (`null` when it may have been negotiated). lorenzodonini: the station does not see it (`null` with `--compression`). cbsigma: the CSMS does not see whether it was negotiated (`null` when the station offers it). ocppkit: ocpp-kit does not say whether it was negotiated (`null` when offered) |
+| `compression` in `connection-opened` | chargetime: not exposed (`null` when it may have been negotiated). lorenzodonini: the station does not see it (`null` with `--compression`). cbsigma: the CSMS does not see whether it was negotiated (`null` when the station offers it) |
 | HTTP 401 for refused credentials and certificates | chargetime: Java-WebSocket 1.6.0 answers every handshake the adapter refuses with HTTP 404 ([source](https://github.com/TooTallNate/Java-WebSocket/blob/da3cf2a777aed862f2f5b5cf060cae7969958667/src/main/java/org/java_websocket/WebSocketImpl.java#L426-L428)); the event has the right reason |
 | OCPP 2.1 | chargetime: the pinned release (v2.0, the latest on Maven Central) has no 2.1; the upstream's master added it after that release. lorenzodonini: ocpp-go v0.19.0 has no 2.1 |
-| The features `send` and `callResultError` (SEND and CALLRESULTERROR) | mobilityhouse, everest, citrineos: The Mobility House ocpp 2.1.0 and EVerest libocpp (everest-core 2026.02.2) know the message types 2 to 4 only, CitrineOS v2.1.0 knows message types 2 to 4 only (its `MessageTypeId`); chargetime, lorenzodonini: no 2.1 in their pinned releases. seanlee: its CSMS takes a SEND (`csms.HandleSend`) but neither role sends one, and it has no CALLRESULTERROR |
-| `NotImplemented` for an OCPP 2.1 action the fixture does not answer | mobilityhouse: ocpp 2.1.0 does not answer such a CALL at all (tests/known-bugs.tsv) |
+| The features `send` and `callResultError` (SEND and CALLRESULTERROR) | mobilityhouse, everest, citrineos: The Mobility House ocpp 2.2.0 and EVerest libocpp (everest-core 2026.10.1) know the message types 2 to 4 only, CitrineOS v2.1.0 knows message types 2 to 4 only (its `MessageTypeId`); chargetime, lorenzodonini: no 2.1 in their pinned releases. seanlee: its CSMS takes a SEND (`csms.HandleSend`) but neither role sends one, and it takes a CALLRESULTERROR (`OnCallResultError`) but never sends one |
+| `NotImplemented` for an OCPP 2.1 action the fixture does not answer | mobilityhouse: ocpp 2.2.0 answers an action that is not also an OCPP 2.0.1 action with `NotSupported` (it checks 2.1 actions against its 2.0.1 action list; [adapters/mobilityhouse/README.md](../adapters/mobilityhouse/README.md)) |
 | `callError` answers from the fixture (`fixtureCallErrors`) | chargetime: Java-OCA-OCPP answers a failed handler with `InternalError` only |
 | `NotImplemented` for a Core profile action the fixture does not answer | chargetime, OCPP 1.6: JSONServer and JSONClient always register the Core profile, so such an action reaches the adapter, which can only fail it (`InternalError`) |
-| Message ids of sent CALLs (`messageIds`), subprotocol and close code in events | chargetime: not exposed by Java-OCA-OCPP. lorenzodonini: the station does not see the negotiated subprotocol, the server not the close code. ocppkit: ocpp-kit does not return the id of a CALL it sends, and reports the end of a session for logs only (`code` and `reason` `null`). seanlee: seanlee0923/ocpp gives the message id of a CALL neither to its handler nor to the caller, and its station closes without a close frame |
-| `protocol-error` events | chargetime: the upstream logs unparsable frames without a hook. cbsigma: cB-Sigma has no hook for a frame it cannot read. ocppkit: ocpp-kit has no hook for a frame it cannot read. seanlee: seanlee0923/ocpp has no hook for a frame it cannot read |
+| Message ids of sent CALLs (`messageIds`), subprotocol and close code in events | chargetime: not exposed by Java-OCA-OCPP. lorenzodonini: the station does not see the negotiated subprotocol, the server not the close code. ocppkit: ocpp-kit does not return the id of a CALL it sends, and reports the close frame of the peer only (`code` and `reason` `null` when the adapter closes the connection). seanlee: seanlee0923/ocpp gives the message id of a CALL neither to its handler nor to the caller |
+| `protocol-error` events | chargetime: the upstream logs unparsable frames without a hook. cbsigma: cB-Sigma has no hook for a frame it cannot read. ocppkit: ocpp-kit has no hook for a frame it cannot read. seanlee: seanlee0923/ocpp shows every raw frame (`OnFrame`) but does not say which inbound frame it could not read |
 | `connection-rejected` with reason `subprotocol` | chargetime: the 1.6 JSONServer also accepts a handshake without a subprotocol; mobilityhouse and lorenzodonini report it |
 | HTTP 404 for an identity the fixture does not list | lorenzodonini: ocpp-go's connection check refuses with 401 only (the event's reason is right). cbsigma: `csms.Config.Authenticate` refuses with 401 only (the event's reason is right). seanlee: `csms.Authenticator` refuses with 401 (403 at profile 3) only (the event's reason is right) |
 | `--bind-address` other than `0.0.0.0` | lorenzodonini: ocpp-go's ws.Server listens on all addresses; another address exits 5 |
 | `server` (a CSMS) | everest: libocpp implements the charging station only; `server` exits 5 after the usage checks |
 | Close code in `connection-closed` | everest: libocpp's websocket does not pass it to the application |
 | `--station ""` | everest: libocpp always appends the identity to the URL; exits 5. lorenzodonini: ocpp-go's client always appends the identity to the URL; exits 5. cbsigma: `chargepoint` always appends the identity to the URL; exits 5. ocppkit: the station always appends the identity to the URL; exits 5. seanlee: `station.Config` requires an identity and appends it to the URL; exits 5 |
-| Security profile 0 as a station | ocppkit: ocpp-kit's station always sends credentials (`client.securityProfiles` `[1, 2, 3]`); `client --security-profile 0` exits 5 |
+| Security profile 0 as a station | ocppkit, OCPP 2.0.1 and 2.1: ocpp-kit's station refuses profile 0 for a 2.x version (A00.FR.202; `client.securityProfiles` `[1, 2, 3]`); `client --security-profile 0` exits 5. In 1.6 it has profile 0 |
 | `client` (a station) | citrineos: CitrineOS is a CSMS only; `client` exits 5 after the usage checks |
 | Answers from the fixture (`fixtureAnswers`), `NotImplemented` for an action the fixture does not answer, `callError` answers (`fixtureCallErrors`) | citrineos: CitrineOS answers every CALL itself; `handles` lists the actions whose answer is the fixture's ([adapters/citrineos/README.md](../adapters/citrineos/README.md)) |
 | Every CSMS action of the version (`call`) | citrineos: CitrineOS's REST message API has no endpoint for the 1.6 reservation and Security Whitepaper messages, nor for most actions OCPP 2.1 adds; `call` exits 5 for them |
 
 ## Changes
 
+- **0.9** (in v0.11.0): [Identities, reconnection and message sizes](#identities-reconnection-and-message-sizes).
+  The fixtures list two more stations, of 48 characters and with every
+  other character of the identifierString set; a station percent-encodes
+  the identity in the URL and a CSMS reports it decoded. An adapter
+  receives messages of at least 128 KiB (a frame of exactly 131072 bytes),
+  unless it declares `features.largeMessages` `false`. A CSMS accepts a
+  station that reconnects after a close or a lost connection;
+  `client run --reconnect` with `client.reconnect`; `server.duplicateIdentity`
+  and `server.duplicateRouting`; `callTimeoutSeconds` of a role. Raw WebSocket checks from the host
+  (`scripts/ws-probe.py`): ping and pong, control frames between fragments,
+  masking, permessage-deflate negotiation. Concurrent `call`s ([`call`](#call));
+  CALL ordering and timeouts against a scripted peer (`scripts/ws-probe.py`
+  `ordering`): one CALL outstanding at a time (judged in 2.x, recorded in
+  1.6), crossing CALLs answered, the next CALL after a timeout, a late
+  answer not taken for a later CALL, a CALLRESULT for an id never sent
+  ignored; what an adapter does with two CALLs a peer sends back to back
+  is recorded. [Transport
+  security](#transport-security): no TLS 1.0 or 1.1 at either end;
+  certificate validity periods and intermediate CAs; the cipher suites of
+  A00.FR.318 and A00.FR.319, each offered alone with TLS 1.2; `ca.crt`
+  with several CA certificates (a CA rollover); certificate rotation
+  against a re-dialling station, and the security events it sends
+  (recorded).
 - **0.8** (released in v0.10.0): the optional `local-controller` command, an OCPP
   2.x Local Controller (Part 4 chapter 6) between stations and a CSMS, with
   the `relayed` event and `localController` in the capabilities of a

@@ -23,7 +23,7 @@ const USAGE = `usage:
   ocpp-interop version`;
 
 const CLIENT_FLAGS = ['version', 'url', 'station', 'fixture', 'payload', 'security-profile', 'tls-dir', 'compression',
-  'connect-timeout-ms', 'timeout-ms', 'hold-ms', 'ready-file', 'control-socket'];
+  'connect-timeout-ms', 'timeout-ms', 'hold-ms', 'reconnect', 'ready-file', 'control-socket'];
 
 // client: the usage checks of the contract, then exit 5 (no station role).
 function commandClient(args) {
@@ -41,6 +41,7 @@ function commandClient(args) {
   if (flags.has('tls-dir') && profile < 2) throw usageError('--tls-dir is for security profiles 2 and 3');
   if (profile >= 2 && !flags.has('tls-dir')) throw usageError(`security profile ${profile} needs --tls-dir`);
   for (const name of ['connect-timeout-ms', 'timeout-ms', 'hold-ms']) flags.number(name, 0, 0, 3600000);
+  if (operation !== 'run' && flags.has('reconnect')) throw usageError('--reconnect is for client run');
   if (operation === 'run') {
     if (flags.has('payload')) throw usageError('client run takes no --payload');
     throw unsupported('CitrineOS is a CSMS only: there is no station role');

@@ -90,3 +90,36 @@ func TestCallAnsweredReportsWhatIsSent(t *testing.T) {
 		})
 	}
 }
+
+// TestWireIsTheLibrarysEncoding: the request a result document and
+// call-sent report is the one csms.Call and station.Call write, json.Marshal
+// of the decoded request type, not the payload the test asked for.
+func TestWireIsTheLibrarysEncoding(t *testing.T) {
+	for _, c := range []struct {
+		name, version, action, request, want string
+	}{
+		{name: "2.0.1 DataTransfer data null", version: "2.0.1", action: "DataTransfer",
+			request: `{"vendorId":"v","messageId":"Null","data":null}`, want: `{"messageId":"Null","vendorId":"v"}`},
+		{name: "1.6 SendLocalList empty list", version: "1.6", action: "SendLocalList",
+			request: `{"listVersion":3,"updateType":"Full","localAuthorizationList":[]}`,
+			want:    `{"listVersion":3,"updateType":"Full"}`},
+		{name: "1.6 Heartbeat", version: "1.6", action: "Heartbeat", request: `{}`, want: `{}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got, err := actionTable[c.version][c.action].wire(json.RawMessage(c.request))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var g, w any
+			if err := json.Unmarshal(got, &g); err != nil {
+				t.Fatal(err)
+			}
+			_ = json.Unmarshal([]byte(c.want), &w)
+			gb, _ := json.Marshal(g)
+			wb, _ := json.Marshal(w)
+			if string(gb) != string(wb) {
+				t.Errorf("wire = %s, want %s", got, c.want)
+			}
+		})
+	}
+}

@@ -27,7 +27,7 @@ func commandClient(args []string) error {
 	known := []string{"version", "url", "station", "fixture", "security-profile", "tls-dir", "compression",
 		"connect-timeout-ms", "timeout-ms"}
 	if run {
-		known = append(known, "hold-ms", "ready-file", "control-socket")
+		known = append(known, "hold-ms", "ready-file", "control-socket", "reconnect")
 	} else {
 		known = append(known, "payload")
 	}
@@ -117,19 +117,19 @@ func commandClient(args []string) error {
 	fullURL := base + "/" + url.PathEscape(id)
 	connectTimeout := time.Duration(connectTimeoutMs) * time.Millisecond
 	if run {
-		return exitCode(clientRun(version, base, fullURL, id, fx, opts, connectTimeout, holdMs,
+		return exitCode(clientRun(version, base, fullURL, id, fx, opts, connectTimeout, holdMs, f.has("reconnect"),
 			f.get("ready-file", readyFile), f.get("control-socket", controlSocket)))
 	}
 
 	started := time.Now()
 	e := newEndpoint(version, fx, "station", false)
-	conn, err := connectStation(base, id, e, opts, connectTimeout)
+	conn, err := connectStation(base, id, e, opts, connectTimeout, false)
 	var doc resultDoc
 	if err != nil {
 		doc = resultDoc{version: version, operation: action, request: payload, errCode: "connect-failed",
 			errMsg: fmt.Sprintf("%s: %v", fullURL, err)}
 	} else {
-		doc = e.execute(id, action, payload, timeoutMs, &target{station: conn.station}, conn.closed)
+		doc = e.execute(id, action, payload, timeoutMs, &target{station: conn.station}, conn.current())
 		conn.close()
 	}
 	doc.elapsedMs = time.Since(started).Milliseconds()
@@ -137,19 +137,35 @@ func commandClient(args []string) error {
 	return exitCode(exitCodeOf(doc.errCode))
 }
 
-// stationConn is an open connection of a station.
+// stationConn is a station's connection. With --reconnect, Run re-dials
+// after a lost connection (station.ReconnectPolicy) and closed is replaced
+// for each new connection.
 type stationConn struct {
 	station *station.Station
 	cancel  context.CancelFunc // ends Run
 	stopped chan struct{}      // Run returned
-	closed  chan struct{}      // the connection is gone
-	once    sync.Once
 	mu      sync.Mutex
-	err     error // why the connection was lost
+	closed  chan struct{} // the current connection is gone
+	err     error         // why it was lost
+	dialErr error         // why the last dial failed
+	// With client run --reconnect: called, outside mu, for each connection
+	// that closes and each further one that opens.
+	onClosed func(err error)
+	onOpened func()
+	// With client run --reconnect, once connected: called, outside mu,
+	// for each re-dial that fails.
+	onRedialFailed func(err error)
 }
 
-// close stops the station: seanlee0923/ocpp closes the TCP connection
-// without a close frame.
+// current is the closed channel of the current connection.
+func (c *stationConn) current() chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
+}
+
+// close stops the station: seanlee0923/ocpp sends the close frame 1000
+// "station stopped" and closes the TCP connection.
 func (c *stationConn) close() {
 	c.station.Stop()
 	select {
@@ -165,12 +181,15 @@ type connectOptions struct {
 	tls     *tls.Config // profiles 2 and 3
 }
 
-// connectStation connects with seanlee0923/ocpp, one attempt (no
-// ReconnectPolicy); the error says why it could not.
-func connectStation(base, id string, e *endpoint, opts connectOptions, connectTimeout time.Duration) (*stationConn, error) {
+// connectStation connects with seanlee0923/ocpp: one attempt (no
+// ReconnectPolicy), or with reconnect seanlee0923/ocpp's ReconnectPolicy
+// with its defaults; the error says why it could not.
+func connectStation(base, id string, e *endpoint, opts connectOptions, connectTimeout time.Duration,
+	reconnect bool) (*stationConn, error) {
 	vi := versions[e.version]
 	conn := &stationConn{closed: make(chan struct{}), stopped: make(chan struct{})}
 	connected := make(chan struct{})
+	var first sync.Once
 	cfg := station.Config{
 		URL:       base,
 		Identity:  id,
@@ -179,15 +198,53 @@ func connectStation(base, id string, e *endpoint, opts connectOptions, connectTi
 		// Every CALL has the deadline of its --timeout-ms.
 		CallTimeout:      time.Hour,
 		HandshakeTimeout: connectTimeout,
-		OnConnect:        func(*station.Station) { close(connected) },
-		OnDisconnect: func(_ *station.Station, err error) {
-			conn.once.Do(func() {
-				conn.mu.Lock()
-				conn.err = err
-				conn.mu.Unlock()
-				close(conn.closed)
-			})
+		// Run calls OnConnect and OnDisconnect on its own goroutine, in
+		// order, once per connection.
+		OnConnect: func(*station.Station) {
+			conn.mu.Lock()
+			var notify func()
+			select {
+			case <-conn.closed:
+				// A connection after a lost one (--reconnect).
+				conn.closed, conn.err = make(chan struct{}), nil
+				notify = conn.onOpened
+			default:
+			}
+			conn.mu.Unlock()
+			first.Do(func() { close(connected) })
+			if notify != nil {
+				notify()
+			}
 		},
+		OnConnectError: func(_ *station.Station, err error) {
+			conn.mu.Lock()
+			conn.dialErr = err
+			notify := conn.onRedialFailed
+			conn.mu.Unlock()
+			if notify != nil {
+				notify(err)
+			}
+		},
+		OnDisconnect: func(_ *station.Station, err error) {
+			conn.mu.Lock()
+			select {
+			case <-conn.closed:
+				conn.mu.Unlock()
+				return
+			default:
+			}
+			conn.err = err
+			close(conn.closed)
+			notify := conn.onClosed
+			conn.mu.Unlock()
+			if notify != nil {
+				notify(err)
+			}
+		},
+	}
+	if reconnect {
+		// seanlee0923/ocpp's own back-off, its defaults.
+		cfg.ReconnectPolicy = &station.ReconnectPolicy{}
 	}
 	if opts.profile == 1 || opts.profile == 2 {
 		cfg.BasicAuth = &station.BasicCredentials{Username: id, Password: e.fixture.password(id)}
@@ -224,16 +281,23 @@ func connectStation(base, id string, e *endpoint, opts connectOptions, connectTi
 	case <-time.After(connectTimeout):
 		st.Stop()
 		cancel()
+		conn.mu.Lock()
+		dialErr := conn.dialErr
+		conn.mu.Unlock()
+		if reconnect && dialErr != nil {
+			// Run kept re-dialling; the last attempt's error says why.
+			return nil, fmt.Errorf("no connection within --connect-timeout-ms: %w", dialErr)
+		}
 		return nil, errors.New("the WebSocket handshake did not complete within --connect-timeout-ms")
 	}
 }
 
 func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptions, connectTimeout time.Duration,
-	holdMs int64, ready, controlPath string) int {
+	holdMs int64, reconnect bool, ready, controlPath string) int {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
 	e := newEndpoint(version, fx, "station", true)
-	conn, err := connectStation(base, id, e, opts, connectTimeout)
+	conn, err := connectStation(base, id, e, opts, connectTimeout, reconnect)
 	if err != nil {
 		event("connection-failed", id, "url", fullURL, "detail", err.Error())
 		event("stopped", "")
@@ -242,10 +306,35 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 	// station.Config cannot offer permessage-deflate.
 	event("connection-opened", id, "subprotocol", string(conn.station.Version()), "remote", fullURL,
 		"compression", false)
-	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
-		timeoutMs int64) resultDoc {
+	if reconnect {
+		// Run keeps re-dialling; each connection reports its open and its
+		// close.
+		conn.mu.Lock()
+		conn.onClosed = func(err error) {
+			code, reason := closeOf(err)
+			event("connection-closed", id, "code", code, "reason", reason)
+		}
+		conn.onOpened = func() {
+			event("connection-opened", id, "subprotocol", string(conn.station.Version()), "remote", fullURL,
+				"compression", false)
+		}
+		conn.onRedialFailed = func(err error) {
+			event("connection-failed", id, "url", fullURL, "detail", err.Error())
+		}
 		select {
 		case <-conn.closed:
+			// Closed before the handler was set.
+			code, reason := closeOf(conn.err)
+			event("connection-closed", id, "code", code, "reason", reason)
+		default:
+		}
+		conn.mu.Unlock()
+	}
+	control, err := serveControl(controlPath, func(wanted *string, action string, payload map[string]any,
+		timeoutMs int64) resultDoc {
+		closed := conn.current()
+		select {
+		case <-closed:
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: "the connection is closed"}
 		default:
@@ -254,7 +343,7 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: fmt.Sprintf("no open connection for station %q", *wanted)}
 		}
-		return e.execute(id, action, payload, timeoutMs, &target{station: conn.station}, conn.closed)
+		return e.execute(id, action, payload, timeoutMs, &target{station: conn.station}, closed)
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "client: cannot open the control socket %s: %v\n", controlPath, err)
@@ -271,15 +360,34 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 	if holdMs > 0 {
 		hold = time.After(time.Duration(holdMs) * time.Millisecond)
 	}
+	var lostC <-chan struct{}
+	if !reconnect {
+		lostC = conn.current()
+	}
 	lost := false
 	select {
 	case <-signals:
 	case <-hold:
-	case <-conn.closed:
+	case <-lostC:
 		lost = true
 	}
 	_ = os.Remove(ready)
 	control.Close()
+	if reconnect {
+		conn.mu.Lock()
+		conn.onClosed, conn.onOpened, conn.onRedialFailed = nil, nil, nil
+		closed := conn.closed
+		conn.mu.Unlock()
+		select {
+		case <-closed:
+			// Its close is reported; Run may be waiting to re-dial, which
+			// Stop ends.
+			conn.close()
+			event("stopped", "")
+			return 0
+		default:
+		}
+	}
 	if lost {
 		conn.mu.Lock()
 		code, reason := closeOf(conn.err)
@@ -289,10 +397,11 @@ func clientRun(version, base, fullURL, id string, fx *fixture, opts connectOptio
 		event("stopped", "")
 		return 1
 	}
-	// seanlee0923/ocpp's Stop closes the TCP connection without a close
-	// frame: no code or reason.
+	// Stopped or cancelled, seanlee0923/ocpp's station sends the close frame
+	// 1000 "station stopped" before it closes the TCP connection
+	// (stationConn.sendCloseFrame, since v0.6.1).
 	conn.close()
-	event("connection-closed", id, "code", nil, "reason", nil)
+	event("connection-closed", id, "code", 1000, "reason", "station stopped")
 	event("stopped", "")
 	return 0
 }

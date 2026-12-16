@@ -80,7 +80,14 @@ func runServer(version string, fx *fixture, wsServer *ws.Server, port, profile i
 	info := versions[version]
 	tr := newTracker(true)
 	var mu sync.Mutex
-	sessions := map[string]chan struct{}{} // station -> closed when its connection closes
+	// station -> its open connection. A connection's close removes only its
+	// own entry: a station that reconnects may open its new connection
+	// before ocpp-go reports the old one's close.
+	type session struct {
+		c      ws.Channel
+		closed chan struct{} // closed when the connection closes
+	}
+	sessions := map[string]*session{}
 
 	observed := &observedServer{WsServer: wsServer, t: tr}
 	dispatcher := ocppj.NewDefaultServerDispatcher(ocppj.NewFIFOQueueMap(0))
@@ -121,21 +128,22 @@ func runServer(version string, fx *fixture, wsServer *ws.Server, port, profile i
 		}
 		return true
 	}
-	opened := func(id string, remote net.Addr) {
+	opened := func(c ws.Channel) {
 		mu.Lock()
-		sessions[id] = make(chan struct{})
+		sessions[c.ID()] = &session{c: c, closed: make(chan struct{})}
 		mu.Unlock()
 		// ws.Server's Upgrader never negotiates permessage-deflate.
-		event("connection-opened", id, "subprotocol", info.subprotocol, "remote", remote.String(), "compression", false)
+		event("connection-opened", c.ID(), "subprotocol", info.subprotocol, "remote", c.RemoteAddr().String(),
+			"compression", false)
 	}
-	closed := func(id string) {
+	closed := func(c ws.Channel) {
 		mu.Lock()
-		if ch, ok := sessions[id]; ok {
-			close(ch)
-			delete(sessions, id)
+		if s, ok := sessions[c.ID()]; ok && s.c == c {
+			close(s.closed)
+			delete(sessions, c.ID())
 		}
 		mu.Unlock()
-		event("connection-closed", id, "code", nil, "reason", nil)
+		event("connection-closed", c.ID(), "code", nil, "reason", nil)
 	}
 
 	var send func(station string) sendFunc
@@ -155,8 +163,8 @@ func runServer(version string, fx *fixture, wsServer *ws.Server, port, profile i
 		cs.SetSecurityHandler(h)
 		cs.SetSecureFirmwareHandler(h)
 		cs.SetNewChargingStationValidationHandler(check)
-		cs.SetNewChargePointHandler(func(c ocpp16.ChargePointConnection) { opened(c.ID(), c.RemoteAddr()) })
-		cs.SetChargePointDisconnectedHandler(func(c ocpp16.ChargePointConnection) { closed(c.ID()) })
+		cs.SetNewChargePointHandler(func(c ocpp16.ChargePointConnection) { opened(c) })
+		cs.SetChargePointDisconnectedHandler(func(c ocpp16.ChargePointConnection) { closed(c) })
 		send = func(station string) sendFunc {
 			return func(r ocpp.Request, cb func(ocpp.Response, error)) error { return cs.SendRequestAsync(station, r, cb) }
 		}
@@ -182,8 +190,8 @@ func runServer(version string, fx *fixture, wsServer *ws.Server, port, profile i
 		cs.SetTariffCostHandler(h)
 		cs.SetTransactionsHandler(h)
 		cs.SetNewChargingStationValidationHandler(check)
-		cs.SetNewChargingStationHandler(func(c ocpp2.ChargingStationConnection) { opened(c.ID(), c.RemoteAddr()) })
-		cs.SetChargingStationDisconnectedHandler(func(c ocpp2.ChargingStationConnection) { closed(c.ID()) })
+		cs.SetNewChargingStationHandler(func(c ocpp2.ChargingStationConnection) { opened(c) })
+		cs.SetChargingStationDisconnectedHandler(func(c ocpp2.ChargingStationConnection) { closed(c) })
 		send = func(station string) sendFunc {
 			return func(r ocpp.Request, cb func(ocpp.Response, error)) error { return cs.SendRequestAsync(station, r, cb) }
 		}
@@ -217,13 +225,13 @@ func runServer(version string, fx *fixture, wsServer *ws.Server, port, profile i
 			id = *station
 		}
 		mu.Lock()
-		ch, ok := sessions[id]
+		s, ok := sessions[id]
 		mu.Unlock()
 		if !ok {
 			return resultDoc{version: version, operation: action, request: payload, errCode: "not-connected",
 				errMsg: fmt.Sprintf("no open connection for station %q", id)}
 		}
-		return e.execute(id, action, payload, timeoutMs, send(id), ch)
+		return e.execute(id, action, payload, timeoutMs, send(id), s.closed)
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "server: cannot open the control socket %s: %v\n", controlPath, err)

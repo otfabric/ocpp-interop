@@ -322,11 +322,27 @@ public:
             options.authorization_key = settings.password;
         }
         options.message_timeout = std::chrono::milliseconds(30000);
-        // One attempt: the contract's station does not reconnect.
-        options.retry_backoff_random_range_s = 0;
-        options.retry_backoff_repeat_times = 0;
-        options.retry_backoff_wait_minimum_s = 0;
-        options.max_connection_attempts = 0;
+        if (settings.reconnect) {
+            // client run --reconnect: libocpp's websocket re-dials after a lost
+            // connection (WebsocketLibwebsockets::thread_websocket_client_loop,
+            // should_reconnect) with its OCPP 2.x back-off
+            // (get_reconnect_backoff_ms): RetryBackOffWaitMinimum 10 s plus up to
+            // RetryBackOffRandomRange 5 s, not doubled (RetryBackOffRepeatTimes
+            // 0), so a retry every 10 to 15 s, without a limit on the attempts.
+            options.retry_backoff_random_range_s = 5;
+            options.retry_backoff_repeat_times = 0;
+            options.retry_backoff_wait_minimum_s = 10;
+            options.max_connection_attempts = -1;
+        } else {
+            // One attempt: the contract's station does not reconnect.
+            options.retry_backoff_random_range_s = 0;
+            options.retry_backoff_repeat_times = 0;
+            options.retry_backoff_wait_minimum_s = 0;
+            options.max_connection_attempts = 0;
+        }
+        // libocpp's default limit for a received message (4 MiB, across all
+        // fragments; features.largeMessages), set so that it stays at least that.
+        options.max_incoming_message_size = ocpp::DEFAULT_MAX_INCOMING_MESSAGE_SIZE;
         // libocpp's defaults of the OCPP 2.x device model (SecurityCtrlr)
         // and the ECDHE-RSA suites, so that RSA and ECDSA server keys work.
         options.supported_ciphers_12 = "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:"
@@ -364,6 +380,10 @@ public:
                 const std::lock_guard<std::mutex> lock(mutex);
                 connected = true;
                 negotiated = protocol;
+                ++opened;
+                if (settings.reconnect) {
+                    lost = false; // a new connection after a lost one
+                }
             }
             queue->resume(std::chrono::seconds(0));
             changed.notify_all();
@@ -371,10 +391,13 @@ public:
         websocket->register_disconnected_callback([this]() { on_closed(); });
         websocket->register_stopped_connecting_callback([this](ocpp::WebsocketCloseReason) { on_closed(); });
         websocket->register_connection_failed_callback([this](ocpp::ConnectionFailedReason reason) {
-            const std::lock_guard<std::mutex> lock(mutex);
-            failure = reason == ocpp::ConnectionFailedReason::FailedToAuthenticateAtCsms
-                          ? "the CSMS refused the station's credentials (HTTP 401)"
-                          : "the CSMS's certificate does not verify";
+            {
+                const std::lock_guard<std::mutex> lock(mutex);
+                failure = reason == ocpp::ConnectionFailedReason::FailedToAuthenticateAtCsms
+                              ? "the CSMS refused the station's credentials (HTTP 401)"
+                              : "the CSMS's certificate does not verify";
+            }
+            changed.notify_all();
         });
         websocket->register_message_callback([this](const std::string& message) { on_message(message); });
         if (!websocket->start_connecting()) {
@@ -382,8 +405,11 @@ public:
             return false;
         }
         std::unique_lock<std::mutex> lock(mutex);
-        const bool settled = changed.wait_for(lock, std::chrono::milliseconds(settings.connect_timeout_ms),
-                                              [this] { return connected || stopped; });
+        // With reconnect libocpp keeps trying after a failed first attempt and
+        // does not stop: a refusal it reports (401, a certificate) ends the wait.
+        const bool settled = changed.wait_for(lock, std::chrono::milliseconds(settings.connect_timeout_ms), [this] {
+            return connected || stopped || (settings.reconnect && !failure.empty());
+        });
         if (connected) {
             return true;
         }
@@ -406,6 +432,11 @@ public:
     bool closed() const override {
         const std::lock_guard<std::mutex> lock(mutex);
         return lost;
+    }
+
+    std::uint64_t connections() const override {
+        const std::lock_guard<std::mutex> lock(mutex);
+        return opened;
     }
 
     bool wait_closed(std::int64_t ms) override {
@@ -557,6 +588,7 @@ private:
     bool stopped = false; // libocpp stopped connecting (before or after a connection)
     bool lost = false;    // the open connection closed
     bool closing = false; // the adapter closes it
+    std::uint64_t opened = 0; // connections opened
     ocpp::OcppProtocolVersion negotiated = ocpp::OcppProtocolVersion::Unknown;
     std::string failure;
 
@@ -593,7 +625,17 @@ private:
     }
 
     void send_call_error(const std::string& id, const std::string& code, const std::string& description) {
-        queue->push_call_error(ocpp::CallError(ocpp::MessageId(id), code, description, json::object()));
+        // An exception text may quote the frame, invalid UTF-8 included,
+        // which nlohmann::json refuses to write (type_error 316): as
+        // ChargePoint::message_callback, answer with the text of that error
+        // instead of letting it escape.
+        std::string text = description;
+        try {
+            (void)json(text).dump();
+        } catch (const json::exception& e) {
+            text = std::string("JSON exception during reception of message: ") + e.what();
+        }
+        queue->push_call_error(ocpp::CallError(ocpp::MessageId(id), code, text, json::object()));
     }
 
     // Every frame from the CSMS: the events, then libocpp's queue (which
@@ -611,16 +653,29 @@ private:
         } catch (const std::exception& e) {
             // ChargePoint answers what its queue cannot read with this code
             // (GenericError in 1.6, RpcFrameworkError in 2.x) and message id
-            // "-1"; the adapter answers a CALL it can identify, with its id.
-            answer_unknown(text, settings.version == "1.6" ? "GenericError" : "RpcFrameworkError", e.what());
+            // "-1"; the adapter answers a CALL it can identify with its id,
+            // and anything else as ChargePoint does, with "-1".
+            answer_unknown(text, settings.version == "1.6" ? "GenericError" : "RpcFrameworkError", e.what(), true);
             return;
         }
         if (message.messageTypeId != ocpp::MessageTypeId::CALL) {
             return;
         }
         const std::string id = message.uniqueId.get();
-        const std::string action = message.message.at(ocpp::CALL_ACTION).template get<std::string>();
-        const json payload = message.message.at(ocpp::CALL_PAYLOAD);
+        // The queue has read the action as a message type, so it is a
+        // string; the payload it has not read. A CALL without one ([2, id,
+        // action]) makes libocpp's handler throw a json::exception, which
+        // ChargePoint's message_callback answers with FormationViolation and
+        // the message id (v16 ChargePointImpl and v2 ChargePoint), after its
+        // NotImplemented check. Nothing may escape this callback: it would
+        // end the process.
+        std::string action;
+        try {
+            action = message.message.at(ocpp::CALL_ACTION).template get<std::string>();
+        } catch (const json::exception& e) {
+            send_call_error(id, unreadable_request_code, e.what());
+            return;
+        }
         const Codec* c = codec(settings.version, action);
         if (c == nullptr || actions_from(settings.version, "csms").count(action) == 0) {
             // As ChargePoint::send_not_implemented_error.
@@ -629,7 +684,7 @@ private:
         }
         json request;
         try {
-            request = c->request(payload);
+            request = c->request(message.message.at(ocpp::CALL_PAYLOAD));
         } catch (const std::exception& e) {
             send_call_error(id, unreadable_request_code, e.what());
             return;
@@ -659,15 +714,25 @@ private:
         queue->push_call_result(frame);
     }
 
-    void answer_unknown(const std::string& text, const std::string& code, const std::string& description) {
+    // Answers a frame libocpp's queue could not read: a CALL the adapter can
+    // identify with its message id; anything else, with otherwise_minus1,
+    // with message id "-1", as ChargePoint::message_callback (v16
+    // ChargePointImpl and v2 ChargePoint) answers every frame its queue
+    // throws on, JSON or not.
+    void answer_unknown(const std::string& text, const std::string& code, const std::string& description,
+                        bool otherwise_minus1 = false) {
         try {
             const auto frame = json::parse(text);
             if (frame.is_array() && frame.size() == 4 && frame[0] == 2 && frame[1].is_string() &&
                 frame[1].get<std::string>().size() <= 36) {
                 send_call_error(frame[1].get<std::string>(), code, description);
+                return;
             }
         } catch (const std::exception&) {
-            // Not JSON: the tracker reported it.
+            // Not JSON (the tracker reported it): answered below.
+        }
+        if (otherwise_minus1) {
+            send_call_error("-1", code, description);
         }
     }
 };
@@ -721,8 +786,17 @@ int client_run(const Settings& settings, Fixture& fixture, std::int64_t hold_ms,
     }
     // libocpp offers no permessage-deflate (it creates its libwebsockets
     // context without extensions).
-    event("connection-opened", settings.station,
-          {{"subprotocol", connection->subprotocol()}, {"remote", full_url}, {"compression", false}});
+    const auto report_opened = [&] {
+        event("connection-opened", settings.station,
+              {{"subprotocol", connection->subprotocol()}, {"remote", full_url}, {"compression", false}});
+    };
+    // libocpp does not pass the close code and reason to the application.
+    const auto report_closed = [&] {
+        event("connection-closed", settings.station, {{"code", nullptr}, {"reason", nullptr}});
+    };
+    report_opened();
+    std::uint64_t reported = connection->connections(); // connections reported as opened
+    bool is_open = true; // the last connection reported is open
     ControlServer control(control_path, [&](const std::optional<std::string>& wanted, const std::string& action,
                                             const json& payload, std::int64_t timeout_ms) {
         if (connection->closed()) {
@@ -765,6 +839,25 @@ int client_run(const Settings& settings, Fixture& fixture, std::int64_t hold_ms,
         if (hold_ms > 0 && elapsed_since(started) >= hold_ms) {
             break;
         }
+        if (settings.reconnect) {
+            // libocpp re-dials by itself: report each connection. A
+            // connection that opened since the last look closes the one
+            // reported before it.
+            const auto now = connection->connections();
+            if (now > reported) {
+                if (is_open) {
+                    report_closed();
+                }
+                report_opened();
+                reported = now;
+                is_open = true;
+            }
+            if (is_open && connection->closed()) {
+                report_closed();
+                is_open = false;
+            }
+            continue;
+        }
         if (connection->closed()) {
             lost = true;
             break;
@@ -773,13 +866,14 @@ int client_run(const Settings& settings, Fixture& fixture, std::int64_t hold_ms,
     std::remove(ready_file.c_str());
     control.stop();
     if (lost) {
-        // libocpp does not pass the close code and reason to the application.
-        event("connection-closed", settings.station, {{"code", nullptr}, {"reason", nullptr}});
+        report_closed();
         event("stopped", "");
         finish(1);
     }
     connection->close();
-    event("connection-closed", settings.station, {{"code", nullptr}, {"reason", nullptr}});
+    if (is_open) {
+        report_closed();
+    }
     event("stopped", "");
     finish(0);
 }
@@ -794,7 +888,7 @@ int command_client(const std::vector<std::string>& args) {
     std::set<std::string> known = {"version", "url", "station", "fixture", "security-profile", "tls-dir",
                                    "compression", "connect-timeout-ms", "timeout-ms"};
     if (run) {
-        known.insert({"hold-ms", "ready-file", "control-socket"});
+        known.insert({"hold-ms", "reconnect", "ready-file", "control-socket"});
     } else {
         known.insert("payload");
     }
@@ -866,6 +960,7 @@ int command_client(const std::vector<std::string>& args) {
     settings.password = fixture.password(station);
     settings.connect_timeout_ms = connect_timeout_ms;
     settings.emit = run;
+    settings.reconnect = run && flags.has("reconnect");
 
     if (run) {
         return client_run(settings, fixture, hold_ms, flags.get("ready-file", default_ready_file),

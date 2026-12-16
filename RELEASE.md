@@ -41,6 +41,62 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ---
 
+## v0.11.0
+
+**Date:** 2026-12-15
+**Previous release:** v0.10.4
+
+### Changed
+
+- **Upstreams:** EVerest everest-core 2026.10.1, The Mobility House ocpp 2.2.0, ocpp-kit 0.9.0, seanlee0923/ocpp v0.9.1; base images debian:trixie-slim and rust:1.99.1-slim-trixie at their current digests.
+- **Engineering policy:** otfabric/engineering policy 1.11.
+- **Container contract 0.9:** concurrent `call`s, timeouts and late answers; `client run --reconnect` (`client.reconnect`); `server.duplicateIdentity`; `largeMessages`; a CALLERROR passes through `call` as the peer sent it; a lost or offline CALL is reported within `--timeout-ms` (docs/CONTAINER_CONTRACT.md).
+- **TLS cipher suites:** the adapters that build their own TLS server (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime) offer the two TLS_RSA AES-GCM suites that OCPP 2.x requires of a CSMS (A00.FR.318), which their platforms leave out by default.
+- `mobilityhouse` CSMS: two `Authorization` headers are refused with HTTP 401 and `connection-rejected` (was HTTP 500 with no event).
+- `lorenzodonini` station: a re-dial back-off of at most 115 s (5 s plus 0 to 5 s, doubled three times); ocpp-go's defaults reach 305 s, past the 150 s of a certificate-rotation phase.
+
+### Added
+
+- **Fixtures:** `full` (every optional field of the OCA schemas) and `enums-*` (every value of every enumeration) for 1.6, 2.0.1 and 2.1; edge samples in the baseline for identities, message sizes, security events, authorization and local lists, transactions and meter values, smart charging, firmware and diagnostics, reservations and availability, boot and heartbeat, DataTransfer and TriggerMessage, remote start and stop, reset and configuration, certificate management and ISO 15118, 2.1 bidirectional and DER control; the special-character station's password is 16 characters, the profile 2 minimum (docs/FIXTURES.md).
+- **Smoke and interop checks** (COVERAGE.md lists what is judged and what only recorded): CALL ordering and timeouts; offline and retry; error handling and malformed frames; HTTP Basic authentication; the WebSocket opening handshake and subprotocol selection; framing and the close handshake; TLS versions, cipher suites per role and certificate type, certificate rotation and CA rollover, recorded security events; compression and ping/pong edges; message sizes up to 128 KiB; duplicate identities per declared policy (robustness); local controller sizes, crossing CALLs, identities and routing.
+- **Known upstream defects** with source evidence in tests/known-bugs.tsv, each scoped to its version and role. Every defect is reported upstream (an issue, and a pull request where a fix is feasible) and tracked here in its own issue, indexed in #45; each known-bugs line names its upstream issue and tracking issue.
+- **Rules of the specification text** the OCA schemas do not express (connector and EVSE ids > 0, the exclusive choices of ClearChargingProfile and GetChargingProfiles, 1.6 TxProfile rules, the 2.x transactionId and ClearChargingProfile purpose rules, 2.0.1 one-digit fractions, ranges and formats given in schema descriptions, Base64 fields, an empty idToken only of type NoAuthorization) are kept by every sample and checked by `make validate` (docs/FIXTURES.md).
+- **Malformed-frame checks:** every case reports a result; a peer that closes where a response is required fails that case, and the next case runs on a new connection (the station's with `client run --reconnect`); error codes are checked as the version spells them; in 2.x an unknown message type must be ignored (errata 1161/1163 to Part 4).
+
+### Fixed
+
+- Sample payloads read from the fixture with jq `@tsv` had their backslashes doubled, so escaped strings reached the peer altered; samples are now read with `join("\t")`.
+- Date-times are compared without trailing zeros of the fraction of a second (`.500Z` and `.5Z` are the same instant).
+- A server that does not answer from the fixture (`fixtureAnswers false`) is given the baseline fixture in the full and enums passes, whose answers it is held to.
+- No full sample exceeds the 128 KiB of a `docker exec` argument (the 2.1 `setChargingProfileTx` was 532 KB).
+- `citrineos`: a station identity longer than CitrineOS's 36 characters is left out of the seed with a message, instead of failing it (tracked in #83).
+- `citrineos`: event lines over 64 KiB are written whole, and none is lost on EAGAIN; a request CitrineOS refuses before sending (HTTP 200, `success: false`) reports `invalid-request`; the fixture's EVSEs and connectors are seeded (2.x), so ReserveNow is sent; a restart with its database does not seed again.
+- `everest`: a CALL without a payload is answered with FormationViolation instead of ending the process; a 2.x frame that cannot be read is answered, with message id "-1" when the id cannot be read; a CALLERROR description that is not valid UTF-8 no longer ends the process.
+- `ocppkit`: the station keeps the subscription that saw its connection open (a second connection of the same identity hung).
+- `seanlee`: the station reports a request as the library writes it on the wire.
+- `lorenzodonini`: date-times keep their fraction of a second (RFC 3339 with nanoseconds).
+- Full and enums samples: a generated `evseId` or `connectorId` is an EVSE and connector of the fixture's station; a reported TxProfile has a sample of its own (`reportChargingProfilesTx`).
+- Charging profiles the CSMS sends keep the rules of Part 2 that the schemas do not express: the profile of RequestStartTransaction is a TxProfile (F01.FR.09); SetChargingProfile sets no ChargingStationExternalConstraints (K01.FR.22), a TxProfile only for an EVSE > 0 and a transaction (K01.FR.16, K01.FR.03), one schedule (K01.FR.34; the 2.x `setChargingProfileTx` had three), no Relative station maximum (K01.FR.38) and no `startSchedule` in a Relative profile (K01.FR.41). A period with `phaseToUse` has `numberPhases` 1 ("Used if numberPhases=1"), a SetChargingProfile carries no `phaseToUse`, as no station reports `ACPhaseSwitchingSupported` (K01.FR.20), and a generated `evse.id` is 1, as `evseId`. Generated profiles are valid until 2035 instead of an expired 2026-01-02. `validate-fixtures` checks the rules.
+- `ws-probe`: every upgraded connection ends with the closing handshake, and the next one of the same identity waits 0.3 s (a CSMS that only sees the TCP close may hold the identity; CitrineOS refused the next checks with 401); a second Pong to an earlier Ping is recorded, not taken for the next Ping's.
+- Contract 0.9: a role declares `callTimeoutSeconds` when its upstream gives up a CALL only after a fixed timeout of its own; the smoke test waits for it before the CALL after a timeout. `citrineos` declares 20 (timeouts.maxCallLengthSeconds). `ocppkit` declares 30, ocpp-kit's default: from ocpp-kit 0.9 a CALL the adapter stopped waiting for keeps its slot until ocpp-kit's own timeout, and the adapter's one hour held every later CALL (the smoke test ran into the job's time limit).
+- The citrineos adapter keeps a station connected when the close of an earlier connection of the station comes after its re-dial; it answered the CSMS's CALLs `not-connected` after a reconnect.
+- Contract 0.9: with `client run --reconnect`, a re-dial that failed may be reported as `connection-failed`, the process kept; `seanlee` reports them, and a failed `reconnect.loop-*` lists the station's connection events.
+- Enums fixtures: the first sample of an action in each direction is varied, so the CSMS's DataTransfer exchanges its enumerated answers too (184, 338 and 615 samples).
+- Smoke checks:
+  - the probes on the host bind a free port and report it, instead of a random one that may be taken;
+  - a successful probe check goes through the known-bug list, so an entry that no longer reproduces fails as stale;
+  - the offline check after the reconnect (a CALLERROR comes back as call-error) runs: a zero wait never looked;
+  - an offline CALL's `ok` must carry the answer the probe gave, and a missing result document fails;
+  - a judged framing case that cannot run (no connection after 15 s, no CALL) fails instead of being recorded.
+- The citrineos adapter reports the close of every connection it reported open, also of an earlier one that closes after the re-dial.
+- Full and enums fixtures (2.1): a period with `phaseToUse` gets `numberPhases` 1 instead of losing `phaseToUse` (K01.FR.19), so NotifyChargingLimit, NotifyEVChargingSchedule and ReportChargingProfiles send it again. The fixture rules (generation and validate-fixtures) leave vendor content alone (`customData`, the data of a DataTransfer).
+- More smoke and self-test checks:
+  - `reconnect.loop-*` holds to its 90 s after the CSMS or the network is back, measured, not counted in attempts;
+  - the CSMS Basic-authentication cases fail when the probe cannot connect, or when the CSMS keeps the connection open without answering for 10 s, instead of counting that as a refusal; the same holds for the judged handshake cases (`upgrade`, `refuse`, `no-agreement`);
+  - the station's handshake must be HTTP/1.1 or later (RFC 6455 §4.1), compared as numbers.
+
+---
+
 ## v0.10.4
 
 **Date:** 2026-12-05

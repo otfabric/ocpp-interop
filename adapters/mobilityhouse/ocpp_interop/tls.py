@@ -27,6 +27,13 @@ def server_context(tls_dir: str, profile: int) -> ssl.SSLContext:
     client certificate that verifies against ca.crt."""
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
+    # The TLS 1.2 suites OCPP 2.0.1 and 2.1 require of a CSMS (A00.FR.318:
+    # both ECDHE-ECDSA and both TLS_RSA AES-GCM suites) and the ECDHE-RSA
+    # AES-GCM suites the OCA Security Operations Guide recommends. Python's
+    # default cipher string has no RSA key exchange; TLS 1.3 is unaffected.
+    context.set_ciphers("ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:"
+                        "ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:"
+                        "AES128-GCM-SHA256:AES256-GCM-SHA384")
     try:
         context.load_cert_chain(_path(tls_dir, "server.crt"), _path(tls_dir, "server.key"))
         if profile == 3:

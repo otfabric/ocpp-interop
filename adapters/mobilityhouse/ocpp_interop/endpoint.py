@@ -65,11 +65,11 @@ def as_fields(cls, payload: dict) -> dict:
     """The keyword arguments of an upstream payload dataclass, from a JSON
     payload: camel_to_snake_case, as the upstream converts what it receives,
     and then the dataclass's own name for a field whose name the conversion
-    does not give back. ocpp 2.1.0 names two OCPP 2.1 fields with an
+    does not give back. ocpp 2.2.0 names one OCPP 2.1 field with an
     underscore before the digits (iso_15118_schema_version of
-    Get15118EVCertificate, iso_15118_certificate_hash_data of Authorize),
-    which camel_to_snake_case writes as iso15118_...; snake_to_camel_case
-    writes both spellings as the same wire name."""
+    Get15118EVCertificate; 2.1.0 also so named iso15118_certificate_hash_data
+    of Authorize), which camel_to_snake_case writes as iso15118_...;
+    snake_to_camel_case writes both spellings as the same wire name."""
     names = {f.name.replace("_", ""): f.name for f in fields(cls)}
     return {names.get(key.replace("_", ""), key): value for key, value in camel_to_snake_case(payload).items()}
 

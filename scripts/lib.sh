@@ -138,15 +138,17 @@ run_client() {
 }
 
 # JSON helpers for jq, shared by the tests:
-#   norm   date-times without a zero fraction of a second, so that
-#          2026-01-01T10:00:00.000Z and 2026-01-01T10:00:00Z compare equal
+#   norm   date-times without trailing zeros in the fraction of a second, so
+#          that 10:00:00.000Z equals 10:00:00Z and 10:00:00.500Z equals
+#          10:00:00.5Z (CONTAINER_CONTRACT.md: an adapter may write
+#          milliseconds); +00:00 is written Z
 #   within(want; got)  every field of want is in got with an equal value
 #          (numbers compare by value); "${now}" in want stands for any RFC 3339
 #          UTC date-time. Arrays must have the same length.
 # shellcheck disable=SC2016,SC2034
 JQ_LIB='
 def isdate: type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$");
-def norm: if isdate then sub("\\.0+(?=Z$)"; "") | sub("\\+00:00$"; "Z") else . end;
+def norm: if isdate then sub("\\+00:00$"; "Z") | sub("(?<f>\\.[0-9]*[1-9])0+(?=Z$)"; "\(.f)") | sub("\\.0+(?=Z$)"; "") else . end;
 def within($want; $got):
   if ($want | type) == "object" then
     ($got | type) == "object" and ([$want | to_entries[] | . as $e | ($got | has($e.key)) and within($e.value; $got[$e.key])] | all)
@@ -190,8 +192,25 @@ CNF
     openssl req -x509 -new -key "${dir}/ca.key" -config "${dir}/ca.cnf" -days 2 -sha256 -out "${dir}/ca.crt" 2>/dev/null
 }
 
+# new_intermediate <ca dir> <dir> <rsa|ec> <name>: <dir>/ca.key and
+# <dir>/ca.crt, an intermediate CA (path length 0) signed by the CA of <ca dir>.
+new_intermediate() {
+    local ca="$1" dir="$2"
+    mkdir -p "${dir}"
+    new_key "${dir}/ca.key" "$3" || return 1
+    openssl req -new -key "${dir}/ca.key" -subj "/CN=$4" -out "${dir}/ca.csr" 2>/dev/null || return 1
+    printf '%s\n' "basicConstraints = critical, CA:TRUE, pathlen:0" "keyUsage = critical, keyCertSign, cRLSign" \
+        "subjectKeyIdentifier = hash" "authorityKeyIdentifier = keyid" > "${dir}/ca.ext"
+    openssl x509 -req -in "${dir}/ca.csr" -CA "${ca}/ca.crt" -CAkey "${ca}/ca.key" -CAcreateserial \
+        -days 2 -sha256 -extfile "${dir}/ca.ext" -out "${dir}/ca.crt" 2>/dev/null || return 1
+    rm -f "${dir}/ca.csr" "${dir}/ca.ext"
+}
+
 # new_leaf <ca dir> <out prefix> <rsa|ec> <server|client> <common name> [<subject alternative names>...]
 # writes <out prefix>.crt and <out prefix>.key, signed by the CA of <ca dir>.
+# With LEAF_START and LEAF_END (YYYYMMDDHHMMSSZ) set, the certificate is
+# valid in that period only (openssl ca: openssl x509 sets no start date
+# before OpenSSL 3.4).
 new_leaf() {
     local ca="$1" out="$2" type="$3" role="$4" cn="$5"; shift 5
     local usage="digitalSignature" san="" name
@@ -210,9 +229,18 @@ new_leaf() {
         [[ -n "${san}" ]] && echo "subjectAltName = ${san}"
     } > "${out}.ext"
     local status=0
-    openssl x509 -req -in "${out}.csr" -CA "${ca}/ca.crt" -CAkey "${ca}/ca.key" -CAcreateserial \
-        -days 2 -sha256 -extfile "${out}.ext" -out "${out}.crt" 2>"${out}.err" || status=$?
-    [[ "${status}" == 0 ]] || { log "openssl x509: $(cat "${out}.err")"; }
+    if [[ -n "${LEAF_START:-}" ]]; then
+        mkdir -p "${out}.db"; : > "${out}.db/index.txt"; echo 1000 > "${out}.db/serial"
+        printf '%s\n' "[ca]" "default_ca = d" "[d]" "database = ${out}.db/index.txt" "new_certs_dir = ${out}.db" \
+            "serial = ${out}.db/serial" "default_md = sha256" "policy = p" "unique_subject = no" "[p]" "commonName = supplied" > "${out}.db/ca.cnf"
+        openssl ca -batch -notext -config "${out}.db/ca.cnf" -cert "${ca}/ca.crt" -keyfile "${ca}/ca.key" -in "${out}.csr" \
+            -startdate "${LEAF_START}" -enddate "${LEAF_END}" -extfile "${out}.ext" -out "${out}.crt" 2>"${out}.err" || status=$?
+        rm -rf "${out}.db"
+    else
+        openssl x509 -req -in "${out}.csr" -CA "${ca}/ca.crt" -CAkey "${ca}/ca.key" -CAcreateserial \
+            -days 2 -sha256 -extfile "${out}.ext" -out "${out}.crt" 2>"${out}.err" || status=$?
+    fi
+    [[ "${status}" == 0 ]] || { log "openssl: $(cat "${out}.err")"; }
     rm -f "${out}.csr" "${out}.ext" "${out}.err"
     return "${status}"
 }
@@ -226,6 +254,14 @@ new_leaf() {
 #   other-ca/    as station/, with a client certificate from another CA
 #   untrusted/   ca.crt of another CA (the server's certificate does not
 #                verify), and the station's client certificate
+#   chain/       as server/, with a certificate from an intermediate CA:
+#                server.crt is it, then the intermediate
+#   chain-leaf/  as chain/, without the intermediate (no path to ca.crt)
+#   expired/     as server/, with a certificate that expired in 2020
+#   not-yet-valid/   as server/, with a certificate valid from 2099
+#   station-chain/   as station/, with a client certificate from the
+#                intermediate CA, then the intermediate
+#   station-expired/ as station/, with a client certificate that expired
 make_pki() {
     local dir="$1" type="$2" station="$3"; shift 3
     local d
@@ -241,7 +277,34 @@ make_pki() {
     for d in server station other-cn other-ca; do cp "${dir}/.ca/ca.crt" "${dir}/${d}/ca.crt"; done
     cp "${dir}/.rogue/ca.crt" "${dir}/untrusted/ca.crt"
     cp "${dir}/station/client.crt" "${dir}/station/client.key" "${dir}/untrusted/"
-    rm -rf "${dir}/.ca" "${dir}/.rogue"
+    # Certificate paths and validity periods (RFC 5280 §6).
+    for d in chain chain-leaf expired not-yet-valid station-chain station-expired; do mkdir -p "${dir}/${d}"; done
+    new_intermediate "${dir}/.ca" "${dir}/.mid" "${type}" "ocpp-interop intermediate CA ${RUN_ID}" || return 1
+    new_leaf "${dir}/.mid" "${dir}/chain/server" "${type}" server "$1" "$@" || return 1
+    cp "${dir}/chain/server.crt" "${dir}/chain/server.key" "${dir}/chain-leaf/"
+    cat "${dir}/.mid/ca.crt" >> "${dir}/chain/server.crt"
+    LEAF_START=20200101000000Z LEAF_END=20200102000000Z new_leaf "${dir}/.ca" "${dir}/expired/server" "${type}" server "$1" "$@" || return 1
+    LEAF_START=20990101000000Z LEAF_END=20991231000000Z new_leaf "${dir}/.ca" "${dir}/not-yet-valid/server" "${type}" server "$1" "$@" || return 1
+    new_leaf "${dir}/.mid" "${dir}/station-chain/client" "${type}" client "${station}" || return 1
+    cat "${dir}/.mid/ca.crt" >> "${dir}/station-chain/client.crt"
+    LEAF_START=20200101000000Z LEAF_END=20200102000000Z new_leaf "${dir}/.ca" "${dir}/station-expired/client" "${type}" client "${station}" || return 1
+    for d in chain chain-leaf expired not-yet-valid station-chain station-expired; do cp "${dir}/.ca/ca.crt" "${dir}/${d}/ca.crt"; done
+    # Rotation: a renewed leaf (new key, same CA and names), a leaf of a CA
+    # the peer does not trust, and a CA rollover (a new root, trusted beside
+    # the old one: ca.crt holds both).
+    new_ca "${dir}/.next" "${type}" "ocpp-interop next CA ${RUN_ID}" || return 1
+    for d in rotated rogue-server rollover station-rollover station-renewed station-next server-rollover; do mkdir -p "${dir}/${d}"; done
+    new_leaf "${dir}/.ca" "${dir}/rotated/server" "${type}" server "$1" "$@" || return 1
+    new_leaf "${dir}/.rogue" "${dir}/rogue-server/server" "${type}" server "$1" "$@" || return 1
+    new_leaf "${dir}/.next" "${dir}/rollover/server" "${type}" server "$1" "$@" || return 1
+    new_leaf "${dir}/.ca" "${dir}/station-renewed/client" "${type}" client "${station}" || return 1
+    new_leaf "${dir}/.next" "${dir}/station-next/client" "${type}" client "${station}" || return 1
+    for d in rotated rogue-server rollover station-renewed station-next; do cp "${dir}/.ca/ca.crt" "${dir}/${d}/ca.crt"; done
+    cat "${dir}/.ca/ca.crt" "${dir}/.next/ca.crt" > "${dir}/station-rollover/ca.crt"
+    cp "${dir}/station/client.crt" "${dir}/station/client.key" "${dir}/station-rollover/"
+    cat "${dir}/.ca/ca.crt" "${dir}/.next/ca.crt" > "${dir}/server-rollover/ca.crt"
+    cp "${dir}/server/server.crt" "${dir}/server/server.key" "${dir}/server-rollover/"
+    rm -rf "${dir}/.ca" "${dir}/.rogue" "${dir}/.mid" "${dir}/.next"
     # The containers run as uid 10001 and mount the directories read-only.
     chmod -R a+rX "${dir}"
 }

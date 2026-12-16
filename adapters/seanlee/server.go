@@ -140,7 +140,7 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 			return 1
 		}
 	}
-	router.Use(func(_ protocol.Version, _ string, next csms.Handler) csms.Handler {
+	router.Use(func(_ csms.Route, next csms.Handler) csms.Handler {
 		return func(ctx context.Context, s *csms.Session, payload json.RawMessage) (any, error) {
 			return next(context.WithValue(ctx, stationKey{}, s.Identity()), s, payload)
 		}
@@ -220,6 +220,12 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 		sw := &statusWriter{ResponseWriter: w}
 		srv.ServeHTTP(sw, inner)
 		if sw.status < 400 {
+			return
+		}
+		if sw.status == http.StatusConflict {
+			// seanlee0923/ocpp refuses a second connection under an identity
+			// that has one open (reserveIdentity, RejectNewSession): no
+			// reason of connection-rejected names it.
 			return
 		}
 		offered := r.Header.Values("Sec-WebSocket-Protocol")

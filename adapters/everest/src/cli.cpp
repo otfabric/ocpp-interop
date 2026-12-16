@@ -10,7 +10,7 @@ namespace interop {
 
 namespace {
 // Flags without a value.
-const std::set<std::string> switches = {"compression"};
+const std::set<std::string> switches = {"compression", "reconnect"};
 } // namespace
 
 bool Flags::has(const std::string& name) const {

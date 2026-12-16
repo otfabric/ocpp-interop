@@ -19,7 +19,18 @@
 #                  configuration keys (1.6) or device model variables (2.x);
 #   send, rpc      OCPP 2.1 SEND samples and CALLRESULTERROR: run only where
 #                  both ends declare the features send and callResultError;
-#   connectivity   one-shot client, an unknown identity, the close of a session;
+#   connectivity   one-shot client, an unknown identity, the close of a session,
+#                  reconnection after a close and after a lost connection,
+#                  and by a station that re-dials itself (CSMS restart,
+#                  network partition);
+#   robustness     a second connection under the identity, as the server's
+#                  declared policy has it, also half-open; a wrong password
+#                  under it does not evict the station;
+#                  identities of 48 characters and with "*-_=+|@." (also
+#                  as Basic authentication user names);
+#   ordering       CALLs crossing: both ends send one at the same moment;
+#   size           DataTransfer of 60, 66 and 120 KiB from both ends (16-bit
+#                  and 64-bit WebSocket payload lengths);
 #   profile 1      Basic authentication: accepted, no credentials, wrong password;
 #   tls, compression  a station that stays connected over security profile 2
 #                  (TLS with RSA keys, Basic authentication), security profile 3
@@ -27,6 +38,10 @@
 #                  from both ends; the CA and the certificates are generated for
 #                  the run. They run where both ends declare the profile or
 #                  compression;
+#   full, enums-<r>  every sample of the full fixture (every optional field
+#                  of the OCA schemas, strings at their maximum length) and
+#                  of the enums fixtures (together, every value of every
+#                  enumeration), each fixture on a session of its own;
 #   errors         NotImplemented for an action without an answer (from both
 #                  ends, with a copy of the fixture that leaves one action of
 #                  each side unanswered: the baseline answers every action), the
@@ -611,7 +626,7 @@ pairing() {  # pairing <client adapter> <server adapter>
             continue
         fi
         exchange "${VDIR}.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
     # A token the fixture does not know: derived answer Invalid.
     if [[ "${OCPP}" == 1.6 ]]; then payload='{"idTag":"04UNKNOWN00001"}'
     else payload='{"idToken":{"idToken":"04000000000001","type":"ISO14443"}}'; fi
@@ -624,7 +639,7 @@ pairing() {  # pairing <client adapter> <server adapter>
             continue
         fi
         exchange "${VDIR}.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
     if [[ "${OCPP}" == 1.6 ]]; then
         # A configuration key the fixture does not know: unknownKey.
         exchange "${VDIR}.from-csms.get-configuration-unknown" "${client}" "${server}" server "${srv}" "${sta}" GetConfiguration \
@@ -640,6 +655,20 @@ pairing() {  # pairing <client adapter> <server adapter>
             --station "${STATION}"
     fi
 
+    # Message sizes: DataTransfer from both ends with frames of about 60 KiB
+    # (a 16-bit WebSocket payload length), 66 KiB and 120 KiB (a 64-bit one,
+    # RFC 6455 §5.2), between implementations. OCPP sets no maximum; contract
+    # 0.9 asks the adapters to receive at least 128 KiB unless they declare
+    # largeMessages false; the exact boundary, a 131072-byte frame, is sent by
+    # scripts/ws-probe.py in the smoke test (docker exec cannot pass it).
+    message_sizes "${client}" "${server}" "${sta}" "${srv}"
+
+    # CALLs crossing: both ends send a CALL at the same moment, five times;
+    # each must answer the other's while its own is outstanding (OCPP-J 1.6
+    # §4.1.1, 2.x Part 4 §4.1.1 restrict a sender to one outstanding CALL,
+    # not what it answers meanwhile).
+    crossing "${client}" "${server}" "${sta}" "${srv}"
+
     # The station closes its connection; the CSMS reports it.
     docker stop -t 15 "${sta}" >/dev/null 2>&1
     if [[ "$(docker inspect -f '{{.State.ExitCode}}' "${sta}")" == 0 ]] \
@@ -650,6 +679,12 @@ pairing() {  # pairing <client adapter> <server adapter>
             "client run exit $(docker inspect -f '{{.State.ExitCode}}' "${sta}"), or no connection-closed event on the server"
     fi
     stop_container "${sta}"
+
+    # The station reconnects under the same identity, after that close and
+    # after a connection lost without one; a second connection under the
+    # identity, as the server's declared policy has it.
+    reconnects "${client}" "${server}" "${srv}" "${sta}"
+    duplicates "${client}" "${server}" "${srv}"
 
     # OCPP 2.1 CALLRESULTERROR (message type 5), on a session of its own with
     # the callresulterror fixture at both ends.
@@ -673,8 +708,18 @@ pairing() {  # pairing <client adapter> <server adapter>
     record ${VDIR}.connect.unknown-station "${client}" "${server}" client connectivity "" \
         "$([[ -z "${problem}" ]] && echo PASS || echo FAIL)" "${ONE_SHOT_MS}" "${problem}"
 
-    events "${srv}" | grep -v '^{' | grep -q . && record ${VDIR}.events.json-lines "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
+    # Identities at the edges of what OCPP 2.x Part 4 §3.1.1 allows (an
+    # identifierString of at most 48 characters, without ":"), and valid in
+    # 1.6 too (OCPP-J 1.6 §3.1.1): one of 48 characters, and one with every
+    # other character of the identifierString set, "|" among them, which is
+    # percent-encoded in the URL (RFC 3986).
+    edge_identities "${client}" "${server}" "${srv}" connect
+
+    grep -q . < <(events "${srv}" | grep -v '^{') && record ${VDIR}.events.json-lines "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
     stop_container "${srv}"
+
+    # A station that re-dials by itself, its process kept.
+    reconnect_loop "${client}" "${server}"
 
     # ---- security profile 1: HTTP Basic authentication over ws:// ----
     if profile "${client}" client 1 && profile "${server}" server 1; then
@@ -697,6 +742,10 @@ pairing() {  # pairing <client adapter> <server adapter>
                 record ${VDIR}.profile1.no-credentials "${client}" "${server}" client security-profile-1 "" SKIP_UNSUPPORTED 0 \
                     "${client} (client) cannot connect without credentials (no security profile 0)"
             fi
+
+            # The edge identities as Basic authentication user names, where the
+            # pairing itself ran without authentication.
+            [[ "${BASE_PROFILE}" == 0 ]] && edge_identities "${client}" "${server}" "${srv}" profile1 --security-profile 1
 
             one_shot ${VDIR}.profile1.wrong-password "${client}" "${server}" security-profile-1 Heartbeat connect-failed "${srv}" \
                 -v "${WORK}/fixtures:/wrong:ro" -- --security-profile 1 --fixture /wrong/password/${VDIR}/baseline/fixture.json
@@ -767,6 +816,121 @@ pairing() {  # pairing <client adapter> <server adapter>
 
     # ---- NotImplemented for an action the fixture does not answer ----
     not_implemented "${client}" "${server}"
+
+    # ---- Every optional field, every enumeration value: the full and
+    # enums-<r> fixtures, each at both ends of a session of its own ----
+    local fxdir
+    for fxdir in "${ROOT}/fixtures/${VDIR}/full" "${ROOT}"/fixtures/"${VDIR}"/enums-*; do
+        [[ -f "${fxdir}/fixture.json" ]] && fixture_pass "${client}" "${server}" "$(basename "${fxdir}")"
+    done
+}
+
+# fixture_pass <client> <server> <fixture name>: on a session of its own,
+# with that fixture of the version at both ends, every sample from both ends,
+# checked as in the pairing: the receiver must report every field it was
+# sent, and the sender must get every field of the answer. The fixtures are
+# full (every optional field of the OCA schemas, strings at their maximum
+# length) and enums-<r> (with the others, every value of every enumeration;
+# docs/FIXTURES.md). The CSMS's samples go first: a station whose
+# BootNotification is answered Pending or Rejected (the enums fixtures send
+# those last) may send nothing else, as OCPP requires. A CSMS that answers by
+# itself (fixtureAnswers false: citrineos) is held to the baseline's
+# answers, and the station's requests to the fixture's.
+fixture_pass() {
+    local client="$1" server="$2" fxname="$3" srv="fx-$2-${RUN_ID}" sta="fxsta-$1-${RUN_ID}" saved="${FIXTURE}" name action payload
+    local fx="/fx/${VDIR}/${fxname}/fixture.json" host="${ROOT}/fixtures/${VDIR}/${fxname}/fixture.json" srvfx
+    # A server that does not answer from the fixture (fixtureAnswers false)
+    # is held to the baseline's answers below, so it gets the baseline: the
+    # full and enums fixtures would give it other boot statuses and tokens.
+    srvfx="${fx}"
+    if declares "${server}" '.features.fixtureAnswers == false'; then srvfx="/fx/${VDIR}/baseline/fixture.json"; fi
+    start "${srv}" "${server}" -v "${ROOT}/fixtures:/fx:ro" -- server --version "${OCPP}" --fixture "${srvfx}"
+    wait_ready "${srv}" && start "${sta}" "${client}" -v "${ROOT}/fixtures:/fx:ro" -- client run --version "${OCPP}" \
+        --url "ws://${srv}:9000/ocpp" --fixture "${fx}"
+    if ! { wait_ready "${srv}" && wait_ready "${sta}"; }; then
+        record "${VDIR}.${fxname}.pairing" "${client}" "${server}" client connectivity "" INFRA_ERROR 0 "server or client run did not become ready"
+        stop_container "${sta}"; stop_container "${srv}"; return
+    fi
+    # The station is connected once the server says so (as in the pairing):
+    # a CALL before that may find the server still registering it.
+    wait_event "${srv}" '.event == "connection-opened" and .station == $s' --arg s "${STATION}" >/dev/null || true
+    FIXTURE="${host}"
+    while IFS=$'\t' read -r name action payload; do
+        if is_send "${action}"; then
+            send_sample "${VDIR}.${fxname}.send.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
+            continue
+        fi
+        exchange "${VDIR}.${fxname}.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${host}")
+    if declares "${server}" '.features.fixtureAnswers == false'; then FIXTURE="${saved}"; fi
+    while IFS=$'\t' read -r name action payload; do
+        if is_send "${action}"; then
+            send_sample "${VDIR}.${fxname}.send.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
+            continue
+        fi
+        exchange "${VDIR}.${fxname}.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${host}")
+    FIXTURE="${saved}"
+    stop_container "${sta}"; stop_container "${srv}"
+}
+
+# edge_identities <client> <server> <server container> <id prefix> [client flags...]
+# A one-shot BootNotification under each edge identity of the fixture (the
+# stations after the first: OT-FABRIC-TEST-…-48, at most 48 characters, and
+# one with "*-_=+|@."), which the CSMS must accept and report with the
+# identity as it is, not percent-encoded.
+edge_identities() {
+    local client="$1" server="$2" srv="$3" prefix="$4"; shift 4
+    local id name problem
+    while IFS=$'\t' read -r name id; do
+        one_shot "${VDIR}.${prefix}.identity-${name}" "${client}" "${server}" connectivity BootNotification ok "${srv}" \
+            --station "${id}" --payload "$(jq -c '.samples.boot.payload' "${FIXTURE}")" "$@"
+        problem="${ONE_SHOT_PROBLEM}"
+        if [[ -z "${problem}" ]] && ! wait_event "${srv}" '.event == "connection-opened" and .station == $s' --arg s "${id}" >/dev/null; then
+            problem="the server reported no connection-opened event for the station ${id}"
+        fi
+        record "${VDIR}.${prefix}.identity-${name}" "${client}" "${server}" client connectivity BootNotification \
+            "$([[ -z "${problem}" ]] && echo PASS || echo FAIL)" "${ONE_SHOT_MS}" "${problem}"
+    done < <(jq -r '.stations[1:][] | [(if (.id | length) == 48 then "max-length" else "special-characters" end), .id] | @tsv' "${FIXTURE}")
+}
+
+# message_sizes <client> <server> <station container> <server container>
+# DataTransfer from each end with data of 60, 66 and 120 KiB. The first
+# frame has a 16-bit WebSocket payload length, the others a 64-bit one; 120
+# KiB stays below the 128 KiB a single argument of docker exec may have.
+message_sizes() {
+    local client="$1" server="$2" sta="$3" srv="$4" pre="${5:-${VDIR}.size}" kib payload
+    for kib in 60 66 120; do
+        payload=$(jq -cn --argjson n $((kib * 1024)) '{vendorId: "OTFabric", messageId: "MessageSize", data: ("x" * $n)}')
+        if [[ ${kib} -gt 63 ]] && { declares "${client}" '.features.largeMessages == false' || declares "${server}" '.features.largeMessages == false'; }; then
+            record "${pre}.from-station.${kib}k" "${client}" "${server}" client other DataTransfer SKIP_UNSUPPORTED 0 \
+                "${client} or ${server} declares largeMessages false: no message over 64 KiB"
+            record "${pre}.from-csms.${kib}k" "${client}" "${server}" server other DataTransfer SKIP_UNSUPPORTED 0 \
+                "${client} or ${server} declares largeMessages false: no message over 64 KiB"
+            continue
+        fi
+        exchange "${pre}.from-station.${kib}k" "${client}" "${server}" client "${sta}" "${srv}" DataTransfer "${payload}"
+        exchange "${pre}.from-csms.${kib}k" "${client}" "${server}" server "${srv}" "${sta}" DataTransfer "${payload}" --station "${STATION}"
+    done
+}
+
+# crossing <client> <server> <station container> <server container>
+crossing() {
+    local client="$1" server="$2" sta="$3" srv="$4" id="${5:-${VDIR}.ordering.crossing}" i a b problems=() t0 f="${WORK}/crossing-$$"
+    t0=$(now_ms)
+    for i in 1 2 3 4 5; do
+        docker exec "${sta}" ocpp-interop call Heartbeat --timeout-ms 10000 > "${f}.a" 2>/dev/null &
+        local pa=$!
+        docker exec "${srv}" ocpp-interop call --station "${STATION}" ClearCache --payload '{}' --timeout-ms 10000 > "${f}.b" 2>/dev/null &
+        local pb=$!
+        wait "${pa}" "${pb}"
+        a=$(cat "${f}.a"); b=$(cat "${f}.b")
+        jq -e '.ok' <<<"${a}" >/dev/null 2>&1 || problems+=("round ${i}, Heartbeat from the station: ${a:0:160}")
+        jq -e '.ok' <<<"${b}" >/dev/null 2>&1 || problems+=("round ${i}, ClearCache from the CSMS: ${b:0:160}")
+    done
+    rm -f "${f}.a" "${f}.b"
+    record "${id}" "${client}" "${server}" client ordering "" \
+        "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
 }
 
 # not_implemented <client> <server>: each end sends an action that the
@@ -806,6 +970,303 @@ not_implemented() {
     stop_container "${sta}"; stop_container "${srv}"
 }
 
+# session_calls <server container> <station container>: two CALLs from the
+# station and two from the CSMS on the station's connection. Prints a
+# problem per line, nothing when every CALL is answered.
+session_calls() {
+    local srv="$1" sta="$2" doc
+    doc=$(docker exec "${sta}" ocpp-interop call BootNotification --payload "$(jq -c '.samples.boot.payload' "${FIXTURE}")" --timeout-ms 5000 2>/dev/null)
+    jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || echo "BootNotification: ${doc:0:200}"
+    doc=$(docker exec "${sta}" ocpp-interop call Heartbeat --timeout-ms 5000 2>/dev/null)
+    jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || echo "Heartbeat: ${doc:0:200}"
+    doc=$(docker exec "${srv}" ocpp-interop call --station "${STATION}" ChangeAvailability \
+        --payload "$(jq -c '.samples.changeAvailability.payload' "${FIXTURE}")" --timeout-ms 5000 2>/dev/null)
+    jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || echo "ChangeAvailability from the CSMS: ${doc:0:200}"
+    doc=$(docker exec "${srv}" ocpp-interop call --station "${STATION}" ClearCache --payload '{}' --timeout-ms 5000 2>/dev/null)
+    jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || echo "ClearCache from the CSMS: ${doc:0:200}"
+}
+
+# events_of <container> <event> <count>: wait (up to WAIT_TIMEOUT seconds)
+# until the container reported <count> events <event> for the station.
+events_of() {
+    local i
+    for i in $(seq 1 $((WAIT_TIMEOUT * 5))); do
+        [[ $(events "$1" | jq -c --arg e "$2" --arg s "${STATION}" 'select(.event == $e and .station == $s)' 2>/dev/null | wc -l) -ge "$3" ]] && return 0
+        sleep 0.2
+    done
+    return 1
+}
+
+# reconnects <client> <server> <server container> <station container>, after
+# connect.close: the CSMS saw one connection of the station open and close.
+#   reconnect.after-close  a new connection under the same identity; CALLs
+#                          from both ends reach it.
+#   reconnect.after-loss   that connection is lost without a WebSocket close
+#                          (the station's process is killed: TCP closes, no
+#                          close frame, RFC 6455 §7.1.5 status 1006); the CSMS
+#                          reports it closed, and a third connection under
+#                          the same identity works as the first.
+# OCPP has stations reconnect (2.x Part 4 §5.4); what a CSMS does with a
+# second connection while the first is still open it leaves open, and it is
+# not tested.
+reconnects() {
+    local client="$1" server="$2" srv="$3" sta="$4" t0 problems=() id line n
+    for id in after-close after-loss; do
+        problems=(); t0=$(now_ms)
+        start "${sta}" "${client}" -- client run --version "${OCPP}" --url "ws://${srv}:9000/ocpp"
+        if wait_ready "${sta}"; then
+            n=$([[ "${id}" == after-close ]] && echo 2 || echo 3)
+            events_of "${srv}" connection-opened "${n}" || problems+=("the server reported no connection-opened event for connection ${n}")
+            while IFS= read -r line; do problems+=("${line}"); done < <(session_calls "${srv}" "${sta}")
+        else
+            problems+=("client run did not connect: $(events "${sta}" | jq -r 'select(.event == "connection-failed") | .detail' 2>/dev/null | sed -n 1p)")
+        fi
+        record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" \
+            "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
+        if [[ "${id}" == after-close ]]; then
+            # Lost: the station's process is killed, and only the CSMS
+            # notices; the next pass reconnects after it.
+            docker kill "${sta}" >/dev/null 2>&1
+            if ! events_of "${srv}" connection-closed 2; then
+                record "${VDIR}.reconnect.loss-seen" "${client}" "${server}" server connectivity "" FAIL 0 \
+                    "the server reported no connection-closed event within ${WAIT_TIMEOUT} s of the station's process being killed"
+            else
+                record "${VDIR}.reconnect.loss-seen" "${client}" "${server}" server connectivity "" PASS 0
+            fi
+        fi
+        stop_container "${sta}"
+    done
+}
+
+# count_ev <container> <event>: how many events <event> it reported for the station.
+count_ev() { events "$1" | jq -c --arg e "$2" --arg s "${STATION}" 'select(.event == $e and .station == $s)' 2>/dev/null | wc -l | tr -d ' '; }
+
+# running <container>: it is still running.
+running() { [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == true ]]; }
+
+# duplicates <client> <server> <server container>: a second connection under
+# an identity that has an open one. OCPP does not say what a CSMS does with
+# it; each server declares its upstream's policy (server.duplicateIdentity,
+# contract 0.9), and the tests check that policy and the cleanup around it.
+# Robustness, not conformance:
+#   dup.second-connection  replace: the new connection works both ways, the
+#                          old one is closed, and its cleanup does not take
+#                          the new one down; reject-new: the new one is
+#                          refused, the old one works both ways and stays
+#                          open; allow-both: both answer their own CALLs,
+#                          the CSMS's CALLs go to the declared connection
+#   dup.half-open          (replace, allow-both) the same while the old
+#                          connection is cut off without a close (its
+#                          network is gone: the CSMS may still think it
+#                          alive), and after it comes back
+#   dup.bad-credentials    with profile 1: a connection with a wrong password
+#                          under the same identity is refused and does not
+#                          close or replace the authenticated one (whatever
+#                          the policy)
+duplicates() {
+    local client="$1" server="$2" srv="$3" policy routing
+    local sta1="dup1-$1-${RUN_ID}" sta2="dup2-$1-${RUN_ID}"
+    local problems=() line t0 closed0 got1 got2 doc c
+    policy=$(jq -r --arg v "${OCPP}" '.versions[$v].server.duplicateIdentity // empty' "${WORK}/caps-${server}.json")
+    routing=$(jq -r --arg v "${OCPP}" '.versions[$v].server.duplicateRouting // empty' "${WORK}/caps-${server}.json")
+    if [[ -z "${policy}" ]]; then
+        local id
+        for id in second-connection half-open; do
+            record "${VDIR}.dup.${id}" "${client}" "${server}" client robustness "" SKIP_UNSUPPORTED 0 \
+                "${server} (server) does not declare duplicateIdentity for OCPP ${OCPP}"
+        done
+    else
+        # ---- a second connection while the first is open ----
+        problems=(); t0=$(now_ms)
+        start "${sta1}" "${client}" -- client run --version "${OCPP}" --url "ws://${srv}:9000/ocpp"
+        if ! wait_ready "${sta1}"; then
+            record "${VDIR}.dup.second-connection" "${client}" "${server}" client robustness "" INFRA_ERROR 0 "the first client run did not connect"
+        else
+            closed0=$(count_ev "${srv}" connection-closed)
+            start "${sta2}" "${client}" -- client run --version "${OCPP}" --url "ws://${srv}:9000/ocpp"
+            case "${policy}" in
+                replace)
+                    if wait_ready "${sta2}"; then
+                        for _ in $(seq 1 $((WAIT_TIMEOUT * 5))); do running "${sta1}" || break; sleep 0.2; done
+                        ! running "${sta1}" || [[ $(events "${sta1}" | jq -c 'select(.event == "connection-closed")' | wc -l) -gt 0 ]] \
+                            || problems+=("the old connection was not closed")
+                        while IFS= read -r line; do problems+=("new connection: ${line}"); done < <(session_calls "${srv}" "${sta2}")
+                        stop_container "${sta1}"; sleep 3
+                        while IFS= read -r line; do problems+=("after the old connection's cleanup: ${line}"); done < <(session_calls "${srv}" "${sta2}")
+                    else
+                        problems+=("the new connection was refused, policy replace")
+                    fi ;;
+                reject-new)
+                    # Refused: an HTTP error, or a close right after the upgrade
+                    # (ocpp-go closes it with 1008): within 10 s the new client
+                    # run has ended or reported its connection closed or failed.
+                    local refused=""
+                    for _ in $(seq 1 50); do
+                        if ! running "${sta2}" || events "${sta2}" | jq -e 'select(.event == "connection-closed" or .event == "connection-failed")' >/dev/null 2>&1; then
+                            refused=yes; break
+                        fi
+                        sleep 0.2
+                    done
+                    [[ -n "${refused}" ]] || problems+=("the new connection is still open after 10 s, policy reject-new")
+                    running "${sta1}" || problems+=("the old connection's client run ended")
+                    while IFS= read -r line; do problems+=("old connection: ${line}"); done < <(session_calls "${srv}" "${sta1}")
+                    [[ $(count_ev "${srv}" connection-closed) == "${closed0}" ]] || problems+=("the CSMS reported a connection of the station closed") ;;
+                allow-both)
+                    if wait_ready "${sta2}"; then
+                        for c in "${sta1}" "${sta2}"; do
+                            doc=$(docker exec "${c}" ocpp-interop call Heartbeat --timeout-ms 5000 2>/dev/null)
+                            jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("Heartbeat on ${c%%-*}: ${doc:0:200}")
+                        done
+                        got1=$(events "${sta1}" | jq -c 'select(.event == "call-received" and .action == "ClearCache")' | wc -l)
+                        got2=$(events "${sta2}" | jq -c 'select(.event == "call-received" and .action == "ClearCache")' | wc -l)
+                        doc=$(docker exec "${srv}" ocpp-interop call --station "${STATION}" ClearCache --payload '{}' --timeout-ms 5000 2>/dev/null)
+                        jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("ClearCache from the CSMS: ${doc:0:200}")
+                        sleep 1
+                        if [[ "${routing}" == newest && $(events "${sta2}" | jq -c 'select(.event == "call-received" and .action == "ClearCache")' | wc -l) -le "${got2}" ]] \
+                            || [[ "${routing}" == oldest && $(events "${sta1}" | jq -c 'select(.event == "call-received" and .action == "ClearCache")' | wc -l) -le "${got1}" ]]; then
+                            problems+=("the CSMS's CALL did not reach the ${routing} connection (duplicateRouting)")
+                        fi
+                    else
+                        problems+=("the new connection was refused, policy allow-both")
+                    fi ;;
+            esac
+            record "${VDIR}.dup.second-connection" "${client}" "${server}" client robustness "" \
+                "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "policy ${policy}: $(IFS='; '; echo "${problems[*]}")"
+        fi
+        stop_container "${sta1}"; stop_container "${sta2}"
+
+        # ---- the old connection cut off without a close ----
+        problems=(); t0=$(now_ms)
+        if [[ "${policy}" == reject-new ]]; then
+            record "${VDIR}.dup.half-open" "${client}" "${server}" client robustness "" SKIP_UNSUPPORTED 0 \
+                "policy reject-new: when the CSMS notices a connection cut off without a close is its own choice"
+        else
+            start "${sta1}" "${client}" -- client run --version "${OCPP}" --url "ws://${srv}:9000/ocpp"
+            if wait_ready "${sta1}"; then
+                docker network disconnect "${NETWORK}" "${sta1}" >/dev/null 2>&1
+                start "${sta2}" "${client}" -- client run --version "${OCPP}" --url "ws://${srv}:9000/ocpp"
+                if wait_ready "${sta2}"; then
+                    doc=$(docker exec "${sta2}" ocpp-interop call Heartbeat --timeout-ms 5000 2>/dev/null)
+                    jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("Heartbeat on the new connection: ${doc:0:200}")
+                    if [[ "${policy}" == replace || "${routing}" == newest ]]; then
+                        while IFS= read -r line; do problems+=("new connection: ${line}"); done < <(session_calls "${srv}" "${sta2}")
+                        # The old connection comes back, and is cleaned up.
+                        docker network connect "${NETWORK}" "${sta1}" >/dev/null 2>&1; sleep 5
+                        stop_container "${sta1}"; sleep 3
+                        while IFS= read -r line; do problems+=("after the old connection came back and ended: ${line}"); done < <(session_calls "${srv}" "${sta2}")
+                    fi
+                else
+                    problems+=("the new connection was refused while the old one was cut off, policy ${policy}")
+                fi
+            else
+                problems+=("the first client run did not connect")
+            fi
+            record "${VDIR}.dup.half-open" "${client}" "${server}" client robustness "" \
+                "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "policy ${policy}: $(IFS='; '; echo "${problems[*]}")"
+            stop_container "${sta1}"; stop_container "${sta2}"
+        fi
+    fi
+
+    # ---- a refused connection does not evict the authenticated one ----
+    if ! { profile "${client}" client 1 && profile "${server}" server 1; }; then
+        record "${VDIR}.dup.bad-credentials" "${client}" "${server}" client robustness "" SKIP_UNSUPPORTED 0 \
+            "security profile 1 is not declared by both ${client} and ${server}"
+        return
+    fi
+    local psrv="dupp1-${server}-${RUN_ID}"
+    problems=(); t0=$(now_ms)
+    start "${psrv}" "${server}" -- server --version "${OCPP}" --security-profile 1
+    if wait_ready "${psrv}"; then
+        start "${sta1}" "${client}" -- client run --version "${OCPP}" --url "ws://${psrv}:9000/ocpp" --security-profile 1
+        if wait_ready "${sta1}"; then
+            closed0=$(count_ev "${psrv}" connection-closed)
+            one_shot "${VDIR}.dup.bad-credentials" "${client}" "${server}" robustness Heartbeat connect-failed "${psrv}" \
+                -v "${WORK}/fixtures:/wrong:ro" -- --security-profile 1 --fixture /wrong/password/${VDIR}/baseline/fixture.json
+            [[ -z "${ONE_SHOT_PROBLEM}" ]] || problems+=("the wrong password: ${ONE_SHOT_PROBLEM}")
+            sleep 2
+            running "${sta1}" || problems+=("the authenticated client run ended")
+            [[ $(count_ev "${psrv}" connection-closed) == "${closed0}" ]] || problems+=("the CSMS reported the authenticated connection closed")
+            while IFS= read -r line; do problems+=("authenticated connection: ${line}"); done < <(session_calls "${psrv}" "${sta1}")
+        else
+            problems+=("the authenticated client run did not connect")
+        fi
+    else
+        problems+=("the server did not become ready")
+    fi
+    record "${VDIR}.dup.bad-credentials" "${client}" "${server}" client robustness "" \
+        "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
+    stop_container "${sta1}"; stop_container "${psrv}"
+}
+
+# reconnect_loop <client> <server>: a station whose upstream reconnects
+# (client.reconnect, contract 0.9: client run --reconnect) keeps its process
+# while its transport breaks:
+#   reconnect.loop-csms-restart  the CSMS's process restarts (TCP closes); the
+#                                station re-dials, and CALLs from both ends
+#                                work again within 90 s
+#   reconnect.loop-partition     the station's network goes for 20 s (packets
+#                                dropped: nothing closes, the connection seems
+#                                alive until a timeout); within 90 s after it
+#                                comes back CALLs from both ends work, over
+#                                the same connection or a new one
+reconnect_loop() {
+    local client="$1" server="$2" srv="csms-$2-${RUN_ID}" sta="station-$1-${RUN_ID}" problems=() t0 id ok_at back
+    if ! declares "${client}" '.client.reconnect == true'; then
+        for id in loop-csms-restart loop-partition; do
+            record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" SKIP_UNSUPPORTED 0 \
+                "${client} (client) does not declare reconnect for OCPP ${OCPP}"
+        done
+        return
+    fi
+    start "${srv}" "${server}" -- server --version "${OCPP}"
+    wait_ready "${srv}" || { record "${VDIR}.reconnect.loop-csms-restart" "${client}" "${server}" client connectivity "" INFRA_ERROR 0 "the server did not become ready"; stop_container "${srv}"; return; }
+    start "${sta}" "${client}" -- client run --version "${OCPP}" --url "ws://${srv}:9000/ocpp" --reconnect
+    if ! wait_ready "${sta}"; then
+        record "${VDIR}.reconnect.loop-csms-restart" "${client}" "${server}" client connectivity "" FAIL 0 "client run --reconnect did not connect"
+        stop_container "${sta}"; stop_container "${srv}"; return
+    fi
+    for id in loop-csms-restart loop-partition; do
+        problems=(); t0=$(now_ms); ok_at=""
+        if [[ "${id}" == loop-csms-restart ]]; then
+            docker exec "${srv}" rm -f "${READY_FILE}" >/dev/null 2>&1
+            docker restart -t 0 "${srv}" >/dev/null 2>&1
+            wait_ready "${srv}" || problems+=("the server did not become ready after its restart")
+        elif [[ "$(jq -r --arg v "${OCPP}" '.versions[$v].server.duplicateIdentity // empty' "${WORK}/caps-${server}.json")" == reject-new ]]; then
+            # The re-dial may come while the CSMS still holds the old
+            # connection, which its declared policy refuses until it
+            # notices the old one dead: its choice, not judged here.
+            record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" SKIP_UNSUPPORTED 0 \
+                "${server} (server) declares duplicateIdentity reject-new: a re-dial during its detection of the cut-off connection is refused by policy"
+            continue
+        else
+            docker network disconnect "${NETWORK}" "${sta}" >/dev/null 2>&1
+            docker exec "${srv}" ocpp-interop call --station "${STATION}" ClearCache --payload '{}' --timeout-ms 5000 >/dev/null 2>&1
+            sleep 20
+            docker network connect "${NETWORK}" "${sta}" >/dev/null 2>&1
+        fi
+        # Within 90 s of the CSMS (restart) or the network (partition) being
+        # back: a check that succeeds only after that does not count.
+        back=$(now_ms)
+        while (( $(now_ms) - back < 90000 )); do
+            if [[ -z "$(session_calls "${srv}" "${sta}")" ]]; then
+                (( $(now_ms) - back <= 90000 )) && ok_at=$(( ($(now_ms) - back) / 1000 ))
+                break
+            fi
+            sleep 5
+        done
+        running "${sta}" || problems+=("client run --reconnect ended: $(docker logs --tail 4 "${sta}" 2>&1 | tr '\n' ' ' | head -c 400)")
+        if [[ -z "${ok_at}" ]]; then
+            problems+=("no CALLs from both ends within 90 s: $(session_calls "${srv}" "${sta}" | tr '\n' ' ')")
+            # What the CSMS saw of the station's connections, for the diagnosis.
+            problems+=("the CSMS's last connection events: $(events "${srv}" | jq -R -c 'fromjson? | select((.event // "") | startswith("connection-")) | [.time, .event, .reason // .code // .remote]' 2>/dev/null | tail -6 | tr '\n' ' ')")
+            problems+=("the station's: $(events "${sta}" | jq -R -c 'fromjson? | select((.event // "") | startswith("connection-")) | [.time, .event, .reason // .code // .detail]' 2>/dev/null | tail -6 | tr '\n' ' ')")
+        fi
+        record "${VDIR}.reconnect.${id}" "${client}" "${server}" client connectivity "" \
+            "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
+    done
+    stop_container "${sta}"; stop_container "${srv}"
+}
+
 # session <id> <client> <server> <feature> <server flags...> -- <client run flags...>
 # A station that stays connected over the transport the flags set up (the
 # run's TLS material is mounted at /tls): two CALLs from the station, two from
@@ -814,7 +1275,7 @@ not_implemented() {
 # may report that compression was not negotiated.
 session() {
     local id="$1" client="$2" server="$3" feat="$4"; shift 4
-    local srv="csms-${server}-${RUN_ID}" sta="station-${client}-${RUN_ID}" sflags=() problems=() doc t0 ms
+    local srv="csms-${server}-${RUN_ID}" sta="station-${client}-${RUN_ID}" sflags=() problems=() line t0 ms
     while [[ "$1" != "--" ]]; do sflags+=("$1"); shift; done
     shift
     start "${srv}" "${server}" -v "${WORK}/tls:/tls:ro" -- server --version "${OCPP}" ${sflags[@]+"${sflags[@]}"}
@@ -825,15 +1286,7 @@ session() {
     t0=$(now_ms)
     start "${sta}" "${client}" -v "${WORK}/tls:/tls:ro" -- client run --version "${OCPP}" "$@"
     if wait_ready "${sta}"; then
-        doc=$(docker exec "${sta}" ocpp-interop call BootNotification --payload "$(jq -c '.samples.boot.payload' "${FIXTURE}")" --timeout-ms 5000 2>/dev/null)
-        jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("BootNotification: ${doc:0:200}")
-        doc=$(docker exec "${sta}" ocpp-interop call Heartbeat --timeout-ms 5000 2>/dev/null)
-        jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("Heartbeat: ${doc:0:200}")
-        doc=$(docker exec "${srv}" ocpp-interop call --station "${STATION}" ChangeAvailability \
-            --payload "$(jq -c '.samples.changeAvailability.payload' "${FIXTURE}")" --timeout-ms 5000 2>/dev/null)
-        jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("ChangeAvailability from the CSMS: ${doc:0:200}")
-        doc=$(docker exec "${srv}" ocpp-interop call --station "${STATION}" ClearCache --payload '{}' --timeout-ms 5000 2>/dev/null)
-        jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || problems+=("ClearCache from the CSMS: ${doc:0:200}")
+        while IFS= read -r line; do problems+=("${line}"); done < <(session_calls "${srv}" "${sta}")
         wait_event "${srv}" '.event == "connection-opened" and .station == $s' --arg s "${STATION}" >/dev/null \
             || problems+=("the server reported no connection-opened event")
         if [[ "${feat}" == compression ]]; then
@@ -851,7 +1304,7 @@ session() {
     else
         record "${id}" "${client}" "${server}" client "${feat}" "" FAIL "${ms}" "$(IFS='; '; echo "${problems[*]}")"
     fi
-    events "${srv}" | grep -v '^{' | grep -q . && record "${id}.events.json-lines" "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
+    grep -q . < <(events "${srv}" | grep -v '^{') && record "${id}.events.json-lines" "${client}" "${server}" server other "" FAIL 0 "server stdout has lines that are not JSON"
     stop_container "${sta}"; stop_container "${srv}"
 }
 
@@ -862,6 +1315,50 @@ session() {
 # controller in the result's relay. The controller must relay every message
 # (relayed events), propagate a close in both directions, and refuse a
 # station when there is no CSMS.
+# lc_stations <client> <server> <controller> <station container> <server container>:
+# the fixture's edge stations (48 characters, every identifierString
+# character) connect through the controller beside the first one; the CSMS
+# sees each under its decoded identity, and a CALL to each identity reaches
+# that station and no other.
+lc_stations() {
+    local client="$1" server="$2" rel="$3" sta="$4" srv="$5" id name c t0 problems=() names=() conts=() ids=() i doc
+    t0=$(now_ms)
+    while IFS=$'\t' read -r name id; do
+        c="lcsta-${name}-${RUN_ID}"
+        start "${c}" "${client}" -- client run --version "${OCPP}" --url "ws://${rel}:9000/ocpp" --station "${id}"
+        if ! wait_ready "${c}"; then
+            problems+=("${name}: client run did not connect through the controller")
+        elif ! wait_event "${srv}" '.event == "connection-opened" and .station == $s' --arg s "${id}" >/dev/null; then
+            problems+=("${name}: the CSMS reported no connection-opened for ${id}")
+        fi
+        names+=("${name}"); conts+=("${c}"); ids+=("${id}")
+    done < <(jq -r '.stations[1:][] | [(if (.id | length) == 48 then "max-length" else "special-characters" end), .id] | @tsv' "${FIXTURE}")
+    record "${VDIR}.lc.stations" "${client}" "${server}" client connectivity "" \
+        "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
+    # Routing: a CALL to each identity, the first station included, arrives
+    # at that station only.
+    problems=(); t0=$(now_ms)
+    names+=("first"); conts+=("${sta}"); ids+=("${STATION}")
+    for i in "${!ids[@]}"; do
+        running "${conts[i]}" || continue
+        doc=$(docker exec "${srv}" ocpp-interop call --station "${ids[i]}" ClearCache --payload '{}' --timeout-ms 10000 2>/dev/null)
+        jq -e '.ok' <<<"${doc}" >/dev/null 2>&1 || { problems+=("${names[i]}: ClearCache to ${ids[i]}: ${doc:0:160}"); continue; }
+        events "${conts[i]}" | jq -e 'select(.event == "call-received" and .action == "ClearCache")' >/dev/null 2>&1 \
+            || problems+=("${names[i]}: the station reported no call-received ClearCache")
+    done
+    # Each station got exactly its own ClearCache (the first one may have had
+    # more from the fixture samples before; only the edge stations count).
+    for i in "${!conts[@]}"; do
+        [[ "${names[i]}" == first ]] && continue
+        local got
+        got=$(events "${conts[i]}" | jq -s '[.[] | select(.event == "call-received" and .action == "ClearCache")] | length' 2>/dev/null)
+        [[ "${got:-0}" == 1 ]] || problems+=("${names[i]}: ${got:-0} ClearCache CALLs received, want 1")
+    done
+    record "${VDIR}.lc.routing" "${client}" "${server}" server connectivity ClearCache \
+        "$([[ ${#problems[@]} -eq 0 ]] && echo PASS || echo FAIL)" "$(( $(now_ms) - t0 ))" "$(IFS='; '; echo "${problems[*]}")"
+    for c in "${conts[@]}"; do [[ "${c}" == "${sta}" ]] || stop_container "${c}"; done
+}
+
 relayed_pairing() {
     local lc="$1" client="$2" server="$3" srv sta rel name action payload problems ids
     srv="csms-${server}-${RUN_ID}"; sta="station-${client}-${RUN_ID}"; rel="lc-${lc}-${RUN_ID}"
@@ -903,14 +1400,21 @@ relayed_pairing() {
             continue
         fi
         exchange "${VDIR}.lc.from-station.$(kebab "${name}")" "${client}" "${server}" client "${sta}" "${srv}" "${action}" "${payload}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "station") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
     while IFS=$'\t' read -r name action payload; do
         if is_send "${action}"; then
             send_sample "${VDIR}.lc.send.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
             continue
         fi
         exchange "${VDIR}.lc.from-csms.$(kebab "${name}")" "${client}" "${server}" server "${srv}" "${sta}" "${action}" "${payload}" --station "${STATION}"
-    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | @tsv' "${FIXTURE}")
+    done < <(jq -r '.samples | to_entries[] | select(.value.from == "csms") | [.key, .value.action, (.value.payload | tojson)] | join("\t")' "${FIXTURE}")
+
+    # Through the controller as between the two: messages up to 120 KiB,
+    # CALLs crossing, and the edge identities, all at once (one upstream
+    # connection per station, Part 4 §6.2; routing by identity).
+    message_sizes "${client}" "${server}" "${sta}" "${srv}" "${VDIR}.lc.size"
+    crossing "${client}" "${server}" "${sta}" "${srv}" "${VDIR}.lc.crossing"
+    lc_stations "${client}" "${server}" "${rel}" "${sta}" "${srv}"
 
     # Every CALL that passed went through the controller, in its direction.
     problems=""
@@ -955,7 +1459,7 @@ relayed_pairing() {
     one_shot "${VDIR}.lc.no-upstream" "${client}" "${server}" connectivity Heartbeat connect-failed "${rel}"
     record "${VDIR}.lc.no-upstream" "${client}" "${server}" client connectivity "" \
         "$([[ -z "${ONE_SHOT_PROBLEM}" ]] && echo PASS || echo FAIL)" "${ONE_SHOT_MS}" "${ONE_SHOT_PROBLEM}"
-    events "${rel}" | grep -v '^{' | grep -q . && record "${VDIR}.lc.events.json-lines" "${client}" "${server}" server other "" FAIL 0 \
+    grep -q . < <(events "${rel}" | grep -v '^{') && record "${VDIR}.lc.events.json-lines" "${client}" "${server}" server other "" FAIL 0 \
         "local-controller stdout has lines that are not JSON"
     stop_container "${rel}"; RELAY=""
 }

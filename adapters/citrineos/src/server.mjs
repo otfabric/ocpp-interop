@@ -38,7 +38,14 @@ import { defaultFixturePath, loadFixture } from './fixture.mjs';
 import { SUPPORTED_VERSIONS } from './capabilities.mjs';
 
 const TENANT_ID = 1;
+// The length of the column CitrineOS stores an identity in (ChargingStation.ocppConnectionName).
+const CITRINEOS_IDENTITY_LENGTH = 36;
 const PG_DATA = '/var/lib/ocpp-interop/postgres';
+// Written once the fixture's data is in the database. The database outlives
+// the process when the container restarts (docker restart): CitrineOS keeps
+// its data, as a CSMS does, and the adapter does not write it again (a
+// second Authorization for an id token fails CitrineOS's startup).
+const SEEDED = '/var/lib/ocpp-interop/seeded';
 const PG_PORT = 5432;
 const AMQP_PORT = 5672;
 // CitrineOS's REST message API, on 127.0.0.1 inside the container. CitrineOS's
@@ -214,6 +221,7 @@ class Csms {
     this.runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ocpp-interop-citrineos-'));
     this.open = new Map(); // station -> {remote, compression}
     this.handshakes = new Map(); // station -> {remote, compression} of the connection being set up
+    this.reported = new WeakSet(); // the WebSockets whose connection-opened was reported and not yet their close
     this.received = new Map(); // `${station} ${messageId}` -> action of a CALL from the station
     this.sent = new Map(); // `${station} ${messageId}` -> pending CSMS CALL
     this.pending = new Map(); // callback token -> pending CSMS CALL
@@ -295,7 +303,9 @@ class Csms {
       fileAccess: { type: 'local', local: { defaultFilePath: this.filesDir } },
       cache: { type: 'memory' },
       // Swagger as CitrineOS defaults it: its message routes register their
-      // schemas through it. The logo path is read relative to the working directory.
+      // schemas through it (without it, v2.1.0 does not start: every route
+      // adds the MessageQuerystring schema with the same $id). The logo path
+      // is read relative to the working directory.
       swagger: { logoPath: '/opt/citrineos/dist/assets/logo.png' },
       logLevel: level === 'DEBUG' || level === 'TRACE' ? 2 : 3,
       ocpp,
@@ -324,9 +334,21 @@ class Csms {
       // The adapter handles SIGTERM and SIGINT (stop()).
       registerShutdownHandlers() {}
 
-      async onInitialized() {
+      // CitrineOS listens from initNetworkConnection(), before
+      // onInitialized(): a station that dials at once (a re-dial after a
+      // restart) must find the hooks of the events in place.
+      async initNetworkConnection() {
         adapter.observe(this._container);
-        await adapter.seed(this._container);
+        return super.initNetworkConnection();
+      }
+
+      async onInitialized() {
+        if (fs.existsSync(SEEDED)) {
+          console.error('ocpp-interop: the database holds the fixture\'s data from before a restart');
+        } else {
+          await adapter.seed(this._container);
+          fs.writeFileSync(SEEDED, '');
+        }
       }
     }
     this.citrineos = new AdapterServer('all', config);
@@ -369,7 +391,7 @@ class Csms {
     network._onConnection = (ws, ...rest) => {
       const req = rest[rest.length - 1];
       const extensions = String(ws.extensions ?? '');
-      this.handshakes.set(stationOf(req.url), { remote: remoteOf(req), compression: extensions.includes('permessage-deflate') });
+      this.handshakes.set(stationOf(req.url), { ws, remote: remoteOf(req), compression: extensions.includes('permessage-deflate') });
       return onConnection(ws, ...rest);
     };
     const registerConnection = router.registerConnection.bind(router);
@@ -379,20 +401,30 @@ class Csms {
         const handshake = this.handshakes.get(station) ?? { remote: null, compression: null };
         this.handshakes.delete(station);
         this.open.set(station, handshake);
+        if (handshake.ws) this.reported.add(handshake.ws);
         event('connection-opened', station, { subprotocol: protocol ?? null, remote: handshake.remote, compression: handshake.compression });
       }
       return registered;
     };
     const handleClose = network._handleWebsocketClose.bind(network);
-    network._handleWebsocketClose = async (identifier, code, reason, ...rest) => {
+    // _handleWebsocketClose(identifier, ws, code, reason, connLogger) in v2.1.0.
+    network._handleWebsocketClose = async (identifier, ws, code, reason, ...rest) => {
       const station = getStationIdFromIdentifier(identifier);
       try {
-        return await handleClose(identifier, code, reason, ...rest);
+        return await handleClose(identifier, ws, code, reason, ...rest);
       } finally {
-        if (this.open.delete(station)) {
+        // Every connection reported open reports its close. Only that of the
+        // current one ends the station's registration and its pending calls:
+        // the close of an earlier one (a re-dial before CitrineOS noticed it
+        // gone) leaves the new one.
+        const current = this.open.get(station);
+        const isCurrent = current && (!current.ws || current.ws === ws);
+        const known = this.reported.delete(ws);
+        if (isCurrent) this.open.delete(station);
+        if (known || isCurrent) {
           event('connection-closed', station, { code: Number.isInteger(code) ? code : null, reason: reason ? String(reason) : '' });
-          this.failPending(station, 'connection-lost', 'the connection closed while waiting');
         }
+        if (isCurrent) this.failPending(station, 'connection-lost', 'the connection closed while waiting');
       }
     };
     const onMessage = router.onMessage.bind(router);
@@ -464,7 +496,18 @@ class Csms {
   async seed(container) {
     const stations = container.resolve('chargingStationRepository');
     const authorizations = container.resolve('authorizationRepository');
-    for (const station of this.fixture.stations ?? []) {
+    for (const [index, station] of (this.fixture.stations ?? []).entries()) {
+      // CitrineOS stores the identity in a column of 36 characters
+      // (ChargingStation.ocppConnectionName, STRING(36)), and OCPP allows 48:
+      // a longer identity cannot be stored, and storing it fails CitrineOS's
+      // startup. The adapter leaves such a station out, so CitrineOS refuses
+      // it as unknown (HTTP 404), and says so; the first station is the
+      // default identity, without which no test runs.
+      if (station.id.length > CITRINEOS_IDENTITY_LENGTH) {
+        if (index === 0) throw unsupported(`stations[0].id: CitrineOS stores at most ${CITRINEOS_IDENTITY_LENGTH} characters of an identity, ${JSON.stringify(station.id)} has ${station.id.length}`);
+        console.error(`ocpp-interop: station ${JSON.stringify(station.id)} left out: CitrineOS stores at most ${CITRINEOS_IDENTITY_LENGTH} characters of an identity, this one has ${station.id.length}`);
+        continue;
+      }
       // Only the identity: CitrineOS takes vendor, model and serial number
       // from the station's BootNotification.
       const saved = await stations.createOrUpdateChargingStation(TENANT_ID, { tenantId: TENANT_ID, ocppConnectionName: station.id });
@@ -476,6 +519,21 @@ class Csms {
         for (let connectorId = 1; connectorId <= (station.connectors ?? 0); connectorId++) {
           const { evseId } = await stations.autoCommissionEvseForOcpp16Connector(TENANT_ID, station.id);
           await stations.createOrUpdateOcpp16Connector(TENANT_ID, { tenantId: TENANT_ID, stationId: saved.id, connectorId, evseId });
+        }
+      } else {
+        // OCPP 2.x: the fixture's EVSEs and connectors, as CitrineOS records
+        // an EVSE or Connector component a station reports
+        // (findOrCreateEvseAndComponent). CitrineOS learns them from the
+        // station's device model; without them it refuses to send a CALL
+        // for an EVSE it has not heard of yet (ReserveNow: "Reservation
+        // could not be stored"), as the CSMS samples of the full and enums
+        // fixtures are sent before any of the station's.
+        const deviceModel = container.resolve('variableAttributeRepository');
+        for (const evse of station.evses ?? []) {
+          await deviceModel.findOrCreateEvseAndComponent(TENANT_ID, { name: 'EVSE', evse: { id: evse.id } }, station.id);
+          for (const connectorId of evse.connectors ?? []) {
+            await deviceModel.findOrCreateEvseAndComponent(TENANT_ID, { name: 'Connector', evse: { id: evse.id, connectorId } }, station.id);
+          }
         }
       }
       if (station.password) await this.seedPassword(container, station.id, station.password);
@@ -602,10 +660,16 @@ class Csms {
         confirmations = null;
       }
       const confirmation = Array.isArray(confirmations) ? confirmations[0] : null;
-      if (!response.ok || !confirmation?.success) {
-        if (call.messageId === undefined) {
-          return result({ ok: false, errorCode: 'failed', errorMessage: `CitrineOS did not send the CALL: HTTP ${response.status} ${body.slice(0, 500)}` });
-        }
+      if ((!response.ok || !confirmation?.success) && call.messageId === undefined) {
+        // HTTP 200 with success false: the endpoint checked the request
+        // (against CitrineOS's data, or rules of its own) and did not send
+        // it, which the contract calls invalid-request. Anything else
+        // (HTTP 500) is failed.
+        const refused = response.ok && confirmation?.success === false;
+        return result({
+          ok: false, errorCode: refused ? 'invalid-request' : 'failed',
+          errorMessage: `CitrineOS did not send the CALL: HTTP ${response.status} ${body.slice(0, 500)}`,
+        });
       }
       const outcome = await call.done;
       if (outcome?.errorCode) {

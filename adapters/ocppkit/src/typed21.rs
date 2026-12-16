@@ -3,7 +3,7 @@
 //! decodes the response into its type and, when that fails, answers it with a
 //! CALLRESULTERROR (Part 4 4.2.3). One arm per variant of ocpp-kit's
 //! v2_1::CsRequest and v2_1::CsmsRequest; the SEND NotifyPeriodicEventStream
-//! goes through call_raw. Generated from ocpp-kit 0.3.0; do not edit by hand.
+//! goes through call_raw. Generated from ocpp-kit 0.9.0; do not edit by hand.
 
 use ocpp_kit::engine::{CallFailure, CallOptions};
 use ocpp_kit::transport::Handle;
@@ -47,7 +47,6 @@ pub async fn call_station(
         CsRequest::NotifyPriorityCharging(r) => respond(handle.call_with(r, opts).await),
         CsRequest::NotifyReport(r) => respond(handle.call_with(r, opts).await),
         CsRequest::NotifySettlement(r) => respond(handle.call_with(r, opts).await),
-        CsRequest::NotifyWebPaymentStarted(r) => respond(handle.call_with(r, opts).await),
         CsRequest::OpenPeriodicEventStream(r) => respond(handle.call_with(r, opts).await),
         CsRequest::PublishFirmwareStatusNotification(r) => respond(handle.call_with(r, opts).await),
         CsRequest::PullDynamicScheduleUpdate(r) => respond(handle.call_with(r, opts).await),
@@ -102,6 +101,7 @@ pub async fn call_csms(
         CsmsRequest::GetVariables(r) => respond(handle.call_with(r, opts).await),
         CsmsRequest::InstallCertificate(r) => respond(handle.call_with(r, opts).await),
         CsmsRequest::NotifyAllowedEnergyTransfer(r) => respond(handle.call_with(r, opts).await),
+        CsmsRequest::NotifyWebPaymentStarted(r) => respond(handle.call_with(r, opts).await),
         CsmsRequest::PublishFirmware(r) => respond(handle.call_with(r, opts).await),
         CsmsRequest::RequestBatterySwap(r) => respond(handle.call_with(r, opts).await),
         CsmsRequest::RequestStartTransaction(r) => respond(handle.call_with(r, opts).await),

@@ -25,6 +25,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * {@code server}: a CSMS. OCPP 1.6: the upstream's {@link JSONServer} (OCPP 1.6 JSON over
@@ -98,7 +99,9 @@ final class ServerCommand {
     while (path.endsWith("/")) {
       path = path.substring(0, path.length() - 1);
     }
-    return URLDecoder.decode(path.substring(path.lastIndexOf('/') + 1), StandardCharsets.UTF_8);
+    // URLDecoder decodes a form: a "+" in a path is a "+", not a space.
+    String segment = path.substring(path.lastIndexOf('/') + 1).replace("+", "%2B");
+    return URLDecoder.decode(segment, StandardCharsets.UTF_8);
   }
 
   static String remote(InetSocketAddress address) {
@@ -124,6 +127,12 @@ final class ServerCommand {
     Map<UUID, String> stationBySession = new ConcurrentHashMap<>();
     Map<String, UUID> sessionByStation = new ConcurrentHashMap<>();
     Map<UUID, CompletableFuture<Void>> closedBySession = new ConcurrentHashMap<>();
+    // The order the sessions opened in, and the lock of the three maps above:
+    // the upstream keeps a second connection under an identity open beside
+    // the first (allow-both), and the CSMS's CALLs go on the newest open one.
+    Map<UUID, Long> openedAt = new ConcurrentHashMap<>();
+    AtomicLong opened = new AtomicLong();
+    Object registry = new Object();
 
     Endpoint endpoint = new Endpoint(version, fixture, "csms", stationBySession::get, true);
     Upstream server = upstream(version, endpoint, tls);
@@ -160,9 +169,12 @@ final class ServerCommand {
           @Override
           public void newSession(UUID session, SessionInformation information) {
             String station = stationOf(information.getIdentifier());
-            stationBySession.put(session, station);
-            sessionByStation.put(station, session);
-            closedBySession.put(session, new CompletableFuture<>());
+            synchronized (registry) {
+              stationBySession.put(session, station);
+              openedAt.put(session, opened.incrementAndGet());
+              sessionByStation.put(station, session);
+              closedBySession.put(session, new CompletableFuture<>());
+            }
             // The 1.6 JSONServer never negotiates permessage-deflate; the 2.0.1
             // server does when offered, but does not expose it.
             Out.event("connection-opened", station, "subprotocol", null, "remote", remote(information.getAddress()),
@@ -171,9 +183,27 @@ final class ServerCommand {
 
           @Override
           public void lostSession(UUID session) {
-            String station = stationBySession.remove(session);
-            if (station != null) {
-              sessionByStation.remove(station, session);
+            String station;
+            synchronized (registry) {
+              station = stationBySession.remove(session);
+              openedAt.remove(session);
+              // Only this session's own entry: a newer one of the identity
+              // keeps its. If this was the one CALLs went on, the newest
+              // session of the identity still open takes over.
+              if (station != null && sessionByStation.remove(station, session)) {
+                UUID newest = null;
+                long newestAt = Long.MIN_VALUE;
+                for (Map.Entry<UUID, String> open : stationBySession.entrySet()) {
+                  Long at = openedAt.get(open.getKey());
+                  if (open.getValue().equals(station) && at != null && at > newestAt) {
+                    newest = open.getKey();
+                    newestAt = at;
+                  }
+                }
+                if (newest != null) {
+                  sessionByStation.put(station, newest);
+                }
+              }
             }
             CompletableFuture<Void> closed = closedBySession.remove(session);
             if (closed != null) {

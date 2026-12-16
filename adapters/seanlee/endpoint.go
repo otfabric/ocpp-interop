@@ -157,6 +157,14 @@ func (e *endpoint) execute(stationID, action string, payload map[string]any, tim
 		return done(resultDoc{request: payload, errCode: "invalid-request",
 			errMsg: "seanlee0923/ocpp refused the request: " + err.Error()})
 	}
+	// What the library sends is its own encoding of the decoded request
+	// (csms.Call and station.Call marshal the typed request): the result
+	// document and call-sent report that, not the payload the test asked
+	// for.
+	if body, err = ops.wire(body); err != nil {
+		return done(resultDoc{request: payload, errCode: "invalid-request",
+			errMsg: "seanlee0923/ocpp refused the request: " + err.Error()})
+	}
 	if t == nil {
 		return done(resultDoc{request: payload, errCode: "not-connected", errMsg: "not connected"})
 	}
@@ -190,7 +198,7 @@ func (e *endpoint) execute(stationID, action string, payload map[string]any, tim
 	case errors.As(err, &cr):
 		code, desc, details = string(cr.Code), cr.Description, cr.Details
 	case errors.As(err, &sr):
-		code, desc, details = sr.Code, sr.Description, sr.Details
+		code, desc, details = string(sr.Code), sr.Description, sr.Details
 	case errors.As(err, &re):
 		return done(resultDoc{request: json.RawMessage(body), errCode: "invalid-request",
 			errMsg: "seanlee0923/ocpp refused the request: " + re.Error()})

@@ -17,6 +17,12 @@ Two layers, both required:
      - a derived answer names a table that fits the action.
   3. For the baseline fixtures only: a sample of every action of the version,
      and an answer to every action that is not a SEND.
+  4. For the full fixtures only (scripts/gen-full-fixture.py): the stations,
+     tables, samples and answers of the baseline of the version, each sample
+     and fixed answer with every value of the baseline's (a full fixture
+     that a change of the baseline left behind fails here). For the enums
+     fixtures (scripts/gen-enum-fixtures.py): the baseline's stations and
+     tables, and samples of the baseline's actions only.
 
 The adapters apply the rules of 1 and 2 when they load a fixture. This script makes
 a broken fixture fail before any image is built.
@@ -25,6 +31,7 @@ Usage: validate-fixtures.py [--require-schema] [fixture.json ...]
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -199,6 +206,202 @@ def coverage_errors(fx):
     return errors
 
 
+def contains(small, big):
+    """Every value of small is in big: objects by key, lists item by item."""
+    if isinstance(small, dict):
+        return isinstance(big, dict) and all(k in big and contains(v, big[k]) for k, v in small.items())
+    if isinstance(small, list):
+        return isinstance(big, list) and len(small) == len(big) and all(contains(a, b) for a, b in zip(small, big))
+    return small == big
+
+
+def full_errors(fx, path):
+    """A full fixture is its baseline with the optional fields added. An
+    enums-<r> fixture has the baseline's stations and tables, and samples of
+    the baseline's actions only (scripts/gen-enum-fixtures.py)."""
+    name = fx.get("name", "")
+    if name != "full" and not name.startswith("enums-"):
+        return []
+    base_path = path.parent.parent / "baseline" / "fixture.json"
+    try:
+        base = json.loads(base_path.read_text())
+    except (OSError, json.JSONDecodeError) as e:
+        return [f"{name}: no baseline to compare with: {e}"]
+    errors = []
+    for key in ("ocppVersion", "stations", "idTokens", "configuration", "variables"):
+        if base.get(key) != fx.get(key):
+            errors.append(f"{name}: {key} differs from the baseline's (regenerate: scripts/gen-enum-fixtures.py)")
+    if name != "full":
+        actions = {(s.get("action"), s.get("from")) for s in base.get("samples", {}).values()}
+        for key, sample in fx.get("samples", {}).items():
+            if (sample.get("action"), sample.get("from")) not in actions:
+                errors.append(f"{name}: samples.{key} is not of an action the baseline samples")
+        return errors
+    if set(base.get("samples", {})) != set(fx.get("samples", {})):
+        errors.append("full: not the samples of the baseline")
+    for name, sample in base.get("samples", {}).items():
+        other = fx.get("samples", {}).get(name, {})
+        if other.get("action") != sample.get("action") or other.get("from") != sample.get("from") \
+                or not contains(sample.get("payload"), other.get("payload")):
+            errors.append(f"full: samples.{name} lost values of the baseline (regenerate: scripts/gen-full-fixture.py)")
+    for role in ("csms", "station"):
+        mine, theirs = base.get("answers", {}).get(role, {}), fx.get("answers", {}).get(role, {})
+        if set(mine) != set(theirs):
+            errors.append(f"full: answers.{role} are not for the actions of the baseline")
+        for action, answer in mine.items():
+            other = theirs.get(action, {})
+            if {k for k in answer if k != "payload"} != {k for k in other if k != "payload"} \
+                    or any(answer[k] != other.get(k) for k in answer if k != "payload") \
+                    or ("payload" in answer and not contains(answer["payload"], other.get("payload"))):
+                errors.append(f"full: answers.{role}.{action} lost values of the baseline (regenerate: scripts/gen-full-fixture.py)")
+    return errors
+
+
+# Requirements of the OCPP specification text that the OCA JSON schemas do
+# not express, on the messages the samples send (docs/FIXTURES.md, "Rules of
+# the specification text"). A sample that breaks one tests a peer on a
+# message the specification does not allow, so a refusal would be right.
+BASE64_FIELDS = {"exiRequest", "exiResponse", "ocspResult", "publicKey", "signature",
+                 "signedMeterData", "digestValue", "priceScheduleSignature"}
+# Integer ranges the OCA schemas give only in the description ("Values: a..b").
+DESCRIBED_RANGES = {"amountMultiplier": (-3, 3), "phaseToUse": (1, 3)}
+# String formats the OCA 2.1 schemas give only in the description ("Regex:";
+# I07.FR.17: tariff times "hh:mm").
+TIME_OF_DAY = re.compile(r"([0-1][0-9]|2[0-3]):[0-5][0-9]")
+FULL_DATE = re.compile(r"([12][0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")
+DESCRIBED_FORMATS = {"startTimeOfDay": TIME_OF_DAY, "endTimeOfDay": TIME_OF_DAY,
+                     "validFromDate": FULL_DATE, "validToDate": FULL_DATE}
+BASE64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+
+
+def walk(value, path=""):
+    """Every (path, key, value) of a payload."""
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield path, k, v
+            yield from walk(v, f"{path}.{k}")
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from walk(v, f"{path}[{i}]")
+
+
+def ocpp_part(payload, action):
+    """The payload without its vendor content, which OCPP does not define:
+    customData anywhere, and the data of a DataTransfer."""
+    def strip(v, top):
+        if isinstance(v, dict):
+            return {k: strip(x, False) for k, x in v.items()
+                    if k != "customData" and not (top and k == "data" and action == "DataTransfer")}
+        if isinstance(v, list):
+            return [strip(x, False) for x in v]
+        return v
+    return strip(payload, True)
+
+
+def one_fraction_digit(number):
+    return isinstance(number, (int, float)) and round(number, 1) == number
+
+
+def spec_errors(fx):
+    errors = []
+    version = fx.get("ocppVersion")
+    for name, sample in (fx.get("samples") or {}).items():
+        action, payload = sample.get("action"), sample.get("payload") or {}
+        where = f"samples.{name}"
+        if version == "1.6":
+            # 1.6 §6.51, Security whitepaper §5.5: connectorId > 0.
+            if action in ("TriggerMessage", "ExtendedTriggerMessage") and payload.get("connectorId", 1) <= 0:
+                errors.append(f"{where}: connectorId must be > 0 (OCPP 1.6 §6.51, Security whitepaper §5.5)")
+            profiles = [v for _, k, v in walk(payload) if k in ("csChargingProfiles", "chargingProfile") and isinstance(v, dict)]
+            for prof in profiles:
+                purpose = prof.get("chargingProfilePurpose")
+                if "transactionId" in prof and purpose != "TxProfile":
+                    errors.append(f"{where}: transactionId on a {purpose} (OCPP 1.6 §7.8: only for TxProfile)")
+                if purpose == "TxProfile" and ("validFrom" in prof or "validTo" in prof):
+                    errors.append(f"{where}: validFrom/validTo on a TxProfile (OCPP 1.6 §7.8)")
+            if action == "RemoteStartTransaction" and "chargingProfile" in payload \
+                    and payload["chargingProfile"].get("chargingProfilePurpose") != "TxProfile":
+                errors.append(f"{where}: the chargingProfile of RemoteStartTransaction must be a TxProfile (OCPP 1.6 §6.33)")
+            continue
+        # OCPP 2.x
+        if action == "ClearChargingProfile":
+            crit = payload.get("chargingProfileCriteria") or {}
+            has_id = "chargingProfileId" in payload
+            has_crit = any(k in crit for k in ("stackLevel", "evseId", "chargingProfilePurpose"))
+            if has_id == has_crit:
+                errors.append(f"{where}: either chargingProfileId or criteria (stackLevel, evseId, chargingProfilePurpose), not "
+                              f"{'both' if has_id else 'neither'} (OCPP 2.x Part 2 K10.FR.02)")
+        if action == "GetChargingProfiles":
+            crit = payload.get("chargingProfile") or {}
+            has_id = "chargingProfileId" in crit
+            has_other = any(k in crit for k in ("stackLevel", "chargingLimitSource", "chargingProfilePurpose"))
+            if has_id == has_other:
+                errors.append(f"{where}: either chargingProfileId or stackLevel/chargingLimitSource/chargingProfilePurpose, not "
+                              f"{'both' if has_id else 'neither'} (OCPP 2.x Part 2 K09.FR.03)")
+        if action == "TriggerMessage" and payload.get("requestedMessage") == "StatusNotification" \
+                and "connectorId" not in (payload.get("evse") or {}):
+            errors.append(f"{where}: a StatusNotification trigger needs evse.connectorId (OCPP 2.x Part 2 F06.FR.13)")
+        if action == "ClearChargingProfile" and (payload.get("chargingProfileCriteria") or {}).get(
+                "chargingProfilePurpose") in ("ChargingStationExternalConstraints", "LocalGeneration"):
+            errors.append(f"{where}: the CSMS does not clear a ChargingStationExternalConstraints or LocalGeneration "
+                          f"profile (OCPP 2.x Part 2 K10.FR.06)")
+        prof = payload.get("chargingProfile")
+        if action in ("SetChargingProfile", "RequestStartTransaction") and isinstance(prof, dict):
+            purpose, kind = prof.get("chargingProfilePurpose"), prof.get("chargingProfileKind")
+            if action == "RequestStartTransaction" and purpose != "TxProfile":
+                errors.append(f"{where}: the chargingProfile of RequestStartTransaction must be a TxProfile "
+                              f"(OCPP 2.x Part 2 F01.FR.09)")
+            if action == "SetChargingProfile" and purpose == "ChargingStationExternalConstraints":
+                errors.append(f"{where}: the CSMS does not set a ChargingStationExternalConstraints profile "
+                              f"(OCPP 2.x Part 2 K01.FR.22)")
+            if action == "SetChargingProfile" and purpose == "TxProfile":
+                if payload.get("evseId", 0) <= 0:
+                    errors.append(f"{where}: a TxProfile only with evseId > 0 (OCPP 2.x Part 2 K01.FR.16)")
+                if "transactionId" not in prof:
+                    errors.append(f"{where}: a TxProfile needs the transactionId (OCPP 2.x Part 2 K01.FR.03)")
+            if action == "SetChargingProfile" and len(prof.get("chargingSchedule") or []) > 1:
+                errors.append(f"{where}: one ChargingSchedule without a NotifyEVChargingNeeds for the transaction "
+                              f"(OCPP 2.x Part 2 K01.FR.34)")
+            if purpose == "ChargingStationMaxProfile" and kind == "Relative":
+                errors.append(f"{where}: a ChargingStationMaxProfile is not Relative (OCPP 2.x Part 2 K01.FR.38)")
+            if kind == "Relative" and any(isinstance(s, dict) and "startSchedule" in s
+                                          for s in prof.get("chargingSchedule") or []):
+                errors.append(f"{where}: no startSchedule in a Relative profile (OCPP 2.x Part 2 K01.FR.41)")
+        ocpp = ocpp_part(payload, action)
+        stack = [ocpp]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack.extend(d)
+            elif isinstance(d, dict):
+                stack.extend(d.values())
+                if "phaseToUse" in d and d.get("numberPhases", 1) != 1:
+                    errors.append(f"{where}: phaseToUse with numberPhases {d['numberPhases']} "
+                                  f"(\"Used if numberPhases=1\", ChargingSchedulePeriodType)")
+                if "phaseToUse" in d and action == "SetChargingProfile":
+                    errors.append(f"{where}: phaseToUse in a SetChargingProfile, while no station reports "
+                                  f"ACPhaseSwitchingSupported (OCPP 2.x Part 2 K01.FR.20)")
+        for path, key, value in walk(ocpp):
+            if isinstance(value, dict) and "chargingSchedule" in value and "transactionId" in value:
+                if value.get("chargingProfilePurpose") != "TxProfile":
+                    errors.append(f"{where}{path}.{key}: transactionId only on a TxProfile (ChargingProfileType, Part 2)")
+                elif action == "RequestStartTransaction":
+                    errors.append(f"{where}{path}.{key}: no transactionId in the profile of a RequestStartTransaction "
+                                  f"(OCPP 2.x Part 2 F01.FR.11)")
+            if key in DESCRIBED_FORMATS and isinstance(value, str) and not DESCRIBED_FORMATS[key].fullmatch(value):
+                errors.append(f"{where}{path}.{key}: {value!r} does not match the format of the OCA schema's description")
+            if key == "evse" and isinstance(value, dict) and value.get("id", 1) <= 0:
+                errors.append(f"{where}{path}.evse.id: an EVSE id is > 0 (EVSEType)")
+            if version == "2.0.1" and key in ("limit", "minChargingRate") and not one_fraction_digit(value):
+                errors.append(f"{where}{path}.{key}: {value} has more than one digit fraction (OCPP 2.0.1 Part 2 datatypes)")
+            if key in DESCRIBED_RANGES and isinstance(value, int) and not \
+                    DESCRIBED_RANGES[key][0] <= value <= DESCRIBED_RANGES[key][1]:
+                errors.append(f"{where}{path}.{key}: {value} is outside {DESCRIBED_RANGES[key]} (the OCA schema's description)")
+            if key in BASE64_FIELDS and isinstance(value, str) and not BASE64.match(value):
+                errors.append(f"{where}{path}.{key}: not Base64 (the OCA schema's description)")
+    return errors
+
+
 def main(argv):
     require_schema = "--require-schema" in argv
     paths = [Path(a) for a in argv if not a.startswith("--")]
@@ -239,6 +442,8 @@ def main(argv):
         errors = [e if len(e) <= 200 else e[:197] + "..." for e in errors]
         errors += semantic_errors(fx, path)
         errors += coverage_errors(fx)
+        errors += full_errors(fx, path)
+        errors += spec_errors(fx)
         rel = path.relative_to(ROOT)
         if errors:
             failed += 1

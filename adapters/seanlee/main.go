@@ -32,7 +32,7 @@ var (
 const (
 	adapterName     = "seanlee"
 	schemaVersion   = "1.0"
-	contractVersion = "0.7"
+	contractVersion = "0.9"
 	readyFile       = "/run/ocpp-interop/ready"
 	controlSocket   = "/run/ocpp-interop/control.sock"
 )
@@ -47,7 +47,7 @@ const usage = `usage:
                       [--security-profile N] [--tls-dir DIR] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]
                       [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]
-                      [--ready-file PATH] [--control-socket PATH]
+                      [--reconnect] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]
                       [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]
                       [--timeout-ms N]
@@ -85,7 +85,7 @@ type flagSet struct {
 }
 
 // switches are the flags without a value (docs/CONTAINER_CONTRACT.md, Commands).
-var switches = map[string]bool{"compression": true}
+var switches = map[string]bool{"compression": true, "reconnect": true}
 
 func parseFlags(args []string, known ...string) (*flagSet, error) {
 	allowed := map[string]bool{}
@@ -204,9 +204,9 @@ func fixtureOf(f *flagSet, version string) (*fixture, error) {
 		return nil, err
 	}
 	// invalidAnswers ask for an invalid CALLRESULT: the library validates
-	// every answer and has no CALLRESULTERROR (callResultError false).
+	// every answer and never sends a CALLRESULTERROR (callResultError false).
 	if invalid, ok := fx.doc["invalidAnswers"].(map[string]any); ok && len(invalid) > 0 {
-		return nil, unsupportedf("the fixture has invalidAnswers: seanlee0923/ocpp validates every answer and has no CALLRESULTERROR")
+		return nil, unsupportedf("the fixture has invalidAnswers: seanlee0923/ocpp validates every answer and never sends a CALLRESULTERROR")
 	}
 	return fx, nil
 }
@@ -385,15 +385,30 @@ func versionCapabilities(version string) *object {
 		"client --station \"\" exits 5: station.Config requires an identity and appends it to the URL.",
 		"Message ids: the library picks them and gives them neither to a handler nor to the caller (messageIds " +
 			"false; messageId null in the events and result documents).",
-		"The station's Stop closes the TCP connection without a close frame: client run reports connection-closed " +
-			"with code and reason null.",
-		"No protocol-error events: the library has no hook for a frame it cannot read.",
-		"OCPP 2.1: the CSMS takes the SEND NotifyPeriodicEventStream (csms.HandleSend); neither role can send a SEND, " +
-			"and the library has no CALLRESULTERROR (feature send and callResultError false).",
+		"The station's Stop sends the close frame 1000 \"station stopped\": client run reports connection-closed " +
+			"with that code and reason.",
+		"No protocol-error events: the library shows raw frames (OnFrame) but does not say which inbound frame it " +
+			"could not read, and the adapter does not parse frames itself.",
+		"OCPP 2.1: the CSMS takes the SEND NotifyPeriodicEventStream (csms.HandleSend); neither role can send a SEND. " +
+			"The library takes a CALLRESULTERROR (OnCallResultError) but never sends one: it refuses an invalid " +
+			"CALLRESULT to the caller only (feature send and callResultError false).",
+		"Duplicate identities: reject-new. csms.Server.reserveIdentity (csms/server.go) refuses a connection under an " +
+			"identity that has one open with HTTP 409 when no OnDuplicateSession is set (its default " +
+			"RejectNewSession), which the adapter does not set; authentication runs first. The refused handshake gets " +
+			"no connection-rejected event: no reason of the contract names it.",
+		"Reconnect: client run --reconnect sets station.Config.ReconnectPolicy to &station.ReconnectPolicy{}, " +
+			"whose defaults (station/station.go) wait 1 s plus 0 to 1 s before a re-dial, doubled per further failed " +
+			"attempt up to 60 s; a failed re-dial (station.Config.OnConnectError) is reported as connection-failed. " +
+			"Without --reconnect the policy is nil and Run returns when the connection drops. The " +
+			"station pings every 30 s and drops a connection on which nothing arrives for 90 s (its defaults).",
+		"Large messages: csms.Config.ReadLimit and station.Config.ReadLimit default to 1 MiB (gorilla/websocket " +
+			"SetReadLimit), in both roles.",
 	}
 	return newObject().
-		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles)).
-		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles)).
+		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles).
+			set("reconnect", true)).
+		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles).
+			set("duplicateIdentity", "reject-new")).
 		set("features", newObject().
 			set("securityProfiles", []int{0, 1, 2, 3}).
 			set("compression", false).

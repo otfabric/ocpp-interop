@@ -8,8 +8,8 @@
 # (EVerest libocpp) is a station for OCPP 1.6J, 2.0.1 and 2.1, and citrineos
 # (CitrineOS) a CSMS for the same three.
 
-interop_version: "0.10.4"
-contract_version: "0.8"        # docs/CONTAINER_CONTRACT.md (draft until 1.0); documents carry schemaVersion "1.0"
+interop_version: "0.11.0"
+contract_version: "0.9"        # docs/CONTAINER_CONTRACT.md (draft until 1.0); documents carry schemaVersion "1.0"
 fixture_schema: "1.0"          # fixtures/schema/ocpp-fixture.schema.json
 
 protocol:
@@ -26,11 +26,11 @@ implementations:
     upstream: "The Mobility House ocpp"
     repository: "https://github.com/mobilityhouse/ocpp"
     artifact: "pypi:ocpp"
-    version: "2.1.0"             # 2025-07-16; the PyPI wheel is the tree of git tag 2.1.0
-    revision: "91f4f89140a2198dc5a300cfea88d947ac91ae28"
+    version: "2.2.0"             # 2026-11-28; the PyPI wheel is the tree of git tag 2.2.0
+    revision: "b141ce5e6ab8cac949f2304238d29805ed110e87"
     lock: "adapters/mobilityhouse/requirements.txt"   # every package by version and sha256
     transport: "websockets 17.2"   # the ocpp package has no transport of its own
-    latest: "2.1.0"              # master has commits after it (last seen 2026-10-04)
+    latest: "2.2.0"              # master is at the tag (last seen 2026-12-14)
     license: "MIT"               # its bundled OCA JSON schemas are CC BY-ND 4.0, used unmodified
     language: "Python"
     independent_engine: true
@@ -38,9 +38,10 @@ implementations:
     versions_verified: ["1.6", "2.0.1", "2.1"]   # by the self-tests (scripts/smoke.sh, scripts/interop.sh)
     versions_claimed: ["1.6", "2.0.1", "2.1"]
     note: >-
-      The README names 1.6 and 2.0.1 only; the ocpp/v21 package (since
-      2.1.0) is verified by the self-tests, with two upstream defects
-      (tests/known-bugs.tsv, docs/COMPATIBILITY.md). It knows the OCPP-J
+      The README names 2.1 since 2.2.0; the ocpp/v21 package (since
+      2.1.0) is verified by the self-tests. Two upstream defects remain
+      (tests/known-bugs.tsv, docs/COMPATIBILITY.md); the third, no
+      NotImplemented in 2.1, is fixed in 2.2.0. It knows the OCPP-J
       message types 2 to 4 only: no SEND, no CALLRESULTERROR.
 
   chargetime:
@@ -97,12 +98,12 @@ implementations:
     status: built
     upstream: "EVerest libocpp"
     repository: "https://github.com/EVerest/everest-core"
-    artifact: "git:https://github.com/EVerest/everest-core@2026.02.2 (lib/everest/ocpp, log, timer, sqlite, evse_security)"
-    version: "2026.02.2"         # 2026-11-05, git tag of everest-core; its libocpp is project version 0.31.1
-    revision: "45dba2c049223d05beb7611c75d59f6639c46ee0"
+    artifact: "git:https://github.com/EVerest/everest-core@2026.10.1 (lib/everest/ocpp, log, date, timer, util, sqlite, evse_security)"
+    version: "2026.10.1"         # 2026-12-04, git tag of everest-core (stable/2026.10); its libocpp is project version 0.31.1
+    revision: "6ec45dd0bf8aa104074d659aad5488dba393145d"
     lock: "adapters/everest/Dockerfile"   # every source by tag and commit; Boost, OpenSSL, SQLite from Debian trixie
-    transport: "libwebsockets 4.5.2 (through libocpp's ocpp::Websocket)"
-    latest: "2026.02.2"          # the standalone EVerest/libocpp is archived (last release v0.31.1, 2025-12-11)
+    transport: "libwebsockets 5.0.0 (through libocpp's ocpp::Websocket)"
+    latest: "2026.10.1"          # the standalone EVerest/libocpp is archived (last release v0.31.1, 2025-12-11)
     license: "Apache-2.0"
     language: "C++"
     independent_engine: true
@@ -179,12 +180,12 @@ implementations:
     upstream: "hupe1980/ocpp-kit"
     repository: "https://github.com/hupe1980/ocpp-kit"
     crate: "ocpp-kit"
-    artifact: "crates:ocpp-kit@0.3.0"   # from crates.io; the crate is the tree of git tag v0.3.0 (.cargo_vcs_info.json)
-    version: "0.3.0"             # 2026-09-15, crates.io (git tag v0.3.0)
-    revision: "b64ce83ab46c742dfbd99e925cd0acfacbf2ddc9"
+    artifact: "crates:ocpp-kit@0.9.0"   # from crates.io; the crate is the tree of git tag v0.9.0 (.cargo_vcs_info.json)
+    version: "0.9.0"             # 2026-11-28, crates.io (git tag v0.9.0)
+    revision: "83baa6d67dbbbf879353ce4cda95b55881d23a0b"
     lock: "adapters/ocppkit/Cargo.lock"   # every crate by version and checksum
     transport: "its own RFC 6455 WebSocket and RFC 7692 compression, rustls"
-    latest: "0.3.0"
+    latest: "0.9.0"
     license: "MIT OR Apache-2.0"
     language: "Rust"
     independent_engine: true     # its own codec, engine and WebSocket; no code of go-ocpp
@@ -194,10 +195,10 @@ implementations:
     note: >-
       A Rust toolkit with a station, a CSMS and a local controller, the
       OCPP 2.1 SEND and CALLRESULTERROR message types and permessage-deflate
-      in both roles. Its station has security profiles 1 to 3 only (no
-      connection without credentials), so its pairings run with HTTP Basic
-      authentication (client.securityProfiles, contract 0.7). It has OCPP
-      2.1 NotifyWebPaymentStarted in the wrong direction (not declared).
+      in both roles. Its station has security profile 0 in OCPP 1.6 only
+      (2.x requires HTTP Basic at least, A00.FR.202), so its 2.x pairings
+      run with HTTP Basic authentication (client.securityProfiles, contract
+      0.7).
 
   seanlee:
     priority: P2
@@ -205,12 +206,12 @@ implementations:
     upstream: "seanlee0923/ocpp"
     repository: "https://github.com/seanlee0923/ocpp"
     module: "github.com/seanlee0923/ocpp"
-    artifact: "go:github.com/seanlee0923/ocpp@v0.3.0"   # from proxy.golang.org; the module is the tree of the tag
-    version: "v0.3.0"            # 2026-08-13, git tag (the Go module version)
-    revision: "7e3759d106605a11e4e3f1ce45fc44e6f595cd3c"
+    artifact: "go:github.com/seanlee0923/ocpp@v0.9.1"   # from proxy.golang.org; the module is the tree of the tag
+    version: "v0.9.1"            # 2026-12-14, git tag (the Go module version)
+    revision: "b0c81e2e7191e157f163e5f0790083bfc2b2a65d"
     lock: "adapters/seanlee/go.mod"   # with go.sum: every module by version and checksum
     transport: "gorilla/websocket 1.5.3"
-    latest: "v0.3.0"
+    latest: "v0.9.1"
     license: "MIT"
     language: "Go"
     independent_engine: true     # its own framing, routing and generated types; no code of go-ocpp
@@ -220,9 +221,10 @@ implementations:
     note: >-
       A Go library with a CSMS (package csms) and a station (package
       station), message types and validation generated from the OCA JSON
-      schemas, security profiles 0 to 3. No compression, no CALLRESULTERROR;
-      its CSMS takes OCPP 2.1 SENDs but neither role sends one. OCPP 1.6
-      without the Security Whitepaper messages.
+      schemas, security profiles 0 to 3. No compression; it takes a
+      CALLRESULTERROR but never sends one, and its CSMS takes OCPP 2.1 SENDs
+      but neither role sends one. OCPP 1.6 with the Security Whitepaper
+      messages (since v0.7.0).
 
 # OT Fabric's own stacks. Not independent implementations, not in a release of
 # this repository or its manifest.json: see own/<library>/README.md.
@@ -261,11 +263,11 @@ base_images:
     used_by: [lorenzodonini, cbsigma, seanlee, otfabric]   # build stage only
   debian:
     image: "docker.io/library/debian:trixie-slim"
-    digest: "sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2"
+    digest: "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
     used_by: [lorenzodonini, everest, cbsigma, ocppkit, seanlee, otfabric]   # everest: build stage and runtime
   rust:
     image: "docker.io/library/rust:1.99.1-slim-trixie"
-    digest: "sha256:7eab7ce19273ce785e0ca7578bdf7bc1fcbae621775a8197379a04c9f6e03cd5"
+    digest: "sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7"
     used_by: [ocppkit]             # build stage only
   node:
     image: "docker.io/library/node:24.16.0-bookworm"

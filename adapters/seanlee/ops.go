@@ -44,9 +44,13 @@ func (e *responseError) Error() string { return e.err.Error() }
 func (e *responseError) Unwrap() error { return e.err }
 
 type actionOps struct {
-	check       func(request json.RawMessage) error // the checks Call makes before sending
-	checkAnswer func(answer json.RawMessage) error  // the checks Handle makes of an answer before sending it
-	send        bool                                // a SEND-only action (OCPP 2.1 NotifyPeriodicEventStream): no confirmation type
+	check func(request json.RawMessage) error // the checks Call makes before sending
+	// wire is the request as Call writes it on the wire: json.Marshal of
+	// the decoded request type (csms/call.go, station/call.go), which
+	// leaves out what the type cannot hold or omits (omitempty).
+	wire        func(request json.RawMessage) (json.RawMessage, error)
+	checkAnswer func(answer json.RawMessage) error // the checks Handle makes of an answer before sending it
+	send        bool                               // a SEND-only action (OCPP 2.1 NotifyPeriodicEventStream): no confirmation type
 
 	csmsCall      func(ctx context.Context, s *csms.Session, request json.RawMessage) (json.RawMessage, error)
 	stationCall   func(ctx context.Context, s *station.Station, request json.RawMessage) (json.RawMessage, error)
@@ -55,14 +59,13 @@ type actionOps struct {
 	csmsHandleSnd func(r *csms.Router, take sendFunc) error
 }
 
-// decodeRequest is the request in the action's type, after the schema check
-// the library makes of what it receives (ValidateJSON).
+// decodeRequest is the request in the action's type, checked and decoded as
+// the library's typed handlers treat what they receive
+// (protocol.DecodePayload: the schema check, then a decode that takes an
+// integer written with a zero fraction, as draft-06 allows).
 func decodeRequest[Q protocol.Payload](raw json.RawMessage) (Q, error) {
-	var q Q
-	if err := q.ValidateJSON(raw); err != nil {
-		return q, &requestError{err}
-	}
-	if err := json.Unmarshal(raw, &q); err != nil {
+	q, err := protocol.DecodePayload[Q](raw)
+	if err != nil {
 		return q, &requestError{err}
 	}
 	return q, nil
@@ -100,6 +103,13 @@ func callOps[Q, C protocol.Payload]() actionOps {
 				return err
 			}
 			return q.Validate()
+		},
+		wire: func(raw json.RawMessage) (json.RawMessage, error) {
+			q, err := decodeRequest[Q](raw)
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(q)
 		},
 		checkAnswer: func(raw json.RawMessage) error {
 			_, err := decodeAnswer[C](raw)
@@ -141,7 +151,7 @@ func callOps[Q, C protocol.Payload]() actionOps {
 				if err != nil {
 					var ae *answerError
 					if errors.As(err, &ae) {
-						return zero, &station.CallError{Code: ae.code, Description: ae.description,
+						return zero, &station.CallError{Code: protocol.ErrorCode(ae.code), Description: ae.description,
 							Details: json.RawMessage(`{}`)}
 					}
 					return zero, err

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # The ocpp-interop adapter for EVerest libocpp: one executable linked against
-# libocpp and the EVerest libraries it needs (log, timer, sqlite,
+# libocpp and the EVerest libraries it needs (log, date, timer, util, sqlite,
 # evse_security), all built from the pinned everest-core tree. Nothing else of
 # everest-core is built. The adapter's Dockerfile drives this build.
 
@@ -29,28 +29,36 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(LIBOCPP16_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(Boost_USE_STATIC_LIBS ON)
 
-find_package(everest-cmake 0.5 REQUIRED)
+# The version everest-core's root CMakeLists.txt requires.
+find_package(everest-cmake 0.9 REQUIRED)
+include(GNUInstallDirs)
+
+# What everest-core's root CMakeLists.txt provides to its libraries before it
+# adds them, and they use: ev_register_library_target (cmake/ev-targets.cmake)
+# and collect_migration_files (lib/everest/sqlite/cmake, used by libocpp's
+# config/v16 and config/v2).
+include("${EVEREST_LIB_DIR}/../../cmake/ev-targets.cmake")
+include("${EVEREST_LIB_DIR}/sqlite/cmake/CollectMigrationFiles.cmake")
 
 # Policy as in libocpp: FindBoost.
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 OLD)
 endif()
 find_package(Threads REQUIRED)
-find_package(Boost COMPONENTS filesystem log log_setup program_options regex system thread REQUIRED)
-
-# libocpp links the target name of json-schema-validator's in-tree build;
-# its installed package exports nlohmann_json_schema_validator::validator.
-find_package(nlohmann_json_schema_validator REQUIRED)
-if(NOT TARGET nlohmann_json_schema_validator)
-    add_library(nlohmann_json_schema_validator INTERFACE)
-    target_link_libraries(nlohmann_json_schema_validator INTERFACE nlohmann_json_schema_validator::validator)
+# As everest-core's root CMakeLists.txt: the EVerest libraries link
+# SQLite3::SQLite3, which FindSQLite3 names SQLite::SQLite3 before CMake 4.3.
+find_package(SQLite3 REQUIRED)
+if(NOT TARGET SQLite3::SQLite3)
+    set_target_properties(SQLite::SQLite3 PROPERTIES IMPORTED_GLOBAL TRUE)
+    add_library(SQLite3::SQLite3 ALIAS SQLite::SQLite3)
 endif()
+find_package(Boost COMPONENTS filesystem log log_setup program_options regex system thread REQUIRED)
 
 # Only the shared libraries the executable uses are recorded as needed
 # (Boost's CMake package adds ICU, which nothing here calls).
 add_link_options("LINKER:--as-needed")
 
-foreach(library log timer sqlite evse_security ocpp)
+foreach(library log date timer util sqlite evse_security ocpp)
     add_subdirectory("${EVEREST_LIB_DIR}/${library}" "${CMAKE_BINARY_DIR}/everest/${library}" EXCLUDE_FROM_ALL)
 endforeach()
 

@@ -57,6 +57,24 @@ authentication parsing are the upstream's. `ServerEvents.authenticateSession`
 refuses unknown identities (404) and, with profiles 1 and 2, wrong
 credentials (401; Java-WebSocket sends 404, see below).
 
+## Identities, duplicate connections, reconnection and message sizes (contract 0.9)
+
+- **Identities**: the station percent-encodes its identity in the URL where
+  RFC 3986 needs it (`|` is `%7C`; the upstream appends it as it is) and
+  sends it unencoded as the Basic user name; the CSMS decodes the last path
+  segment with a `+` kept a `+`.
+- **Duplicate identities**: `server.duplicateIdentity` `allow-both`,
+  `duplicateRouting` `newest`. The upstream has no notion of an identity
+  with an open connection: its listeners open a session for every handshake
+  `authenticateSession` lets through, and `Server` keeps sessions by UUID.
+  The adapter sends the CSMS's CALLs on the newest open session of the
+  identity (on the newest still open when that one closes); a session that
+  closes removes only its own registry entry.
+- **No `client.reconnect`**: `JSONClient` and `MultiProtocolJSONClient` do
+  not reconnect by themselves; `client run --reconnect` exits 5.
+- **Large messages**: the upstream builds Java-WebSocket's `Draft_6455`
+  without a frame size limit (`Integer.MAX_VALUE`), in both roles.
+
 ## Transport security and compression
 
 Security profiles 2 and 3 use the upstream's own WSS support. The CSMS

@@ -29,7 +29,7 @@ const char* usage_text = R"(usage:
                       (libocpp implements the charging station only: server exits 5)
   ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]
                       [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]
-                      [--ready-file PATH] [--control-socket PATH]
+                      [--reconnect] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]
                       [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]
                       [--timeout-ms N]
@@ -50,8 +50,8 @@ const char* usage_text = R"(usage:
 // - GetCertificateChainStatus (sent) and NotifyWebPaymentStarted (answered):
 //   ocpp::v2::MessageType has no such value, so libocpp's MessageQueue can
 //   neither send the CALL nor read a received one.
-// ReportDERControl has the same defect but stays declared, as before: the
-// failure is a known upstream bug (tests/known-bugs.tsv).
+// ReportDERControl had the same defect up to everest-core 2026.02.x; since
+// 2026.10.0 ocpp::v2::MessageType has it (everest-core 04ebcd2a, #2100).
 struct Declared {
     std::vector<std::string> sends;
     std::vector<std::string> handles;
@@ -111,6 +111,17 @@ std::vector<std::string> version_notes(const std::string& version) {
         "No compression: libocpp creates its libwebsockets client context without extensions, so it cannot offer "
         "permessage-deflate; --compression exits 5.",
         "Message ids are libocpp's (a UUID per CALL).",
+        "client run --reconnect (contract 0.9): libocpp's websocket re-dials by itself after a lost connection "
+        "(WebsocketLibwebsockets::thread_websocket_client_loop: a peer close or a connection that goes away is an "
+        "error, and should_reconnect allows another attempt) with its OCPP 2.x back-off (get_reconnect_backoff_ms), "
+        "set by the adapter in WebsocketConnectionOptions: RetryBackOffWaitMinimum 10 s, RetryBackOffRandomRange 5 s, "
+        "RetryBackOffRepeatTimes 0, attempts without a limit, so a retry every 10 to 15 s. Each connection reports "
+        "connection-opened and connection-closed; the control socket keeps working across them. A first connection "
+        "that fails still ends the command (exit 3), after --connect-timeout-ms or libocpp's report of a refusal. "
+        "No WebSocket pings (a lost connection is found by TCP or the CSMS's close).",
+        "Large messages (contract 0.9): libocpp's websocket takes messages of up to 4 MiB across all fragments "
+        "(WebsocketConnectionOptions::max_incoming_message_size, its default, set by the adapter); libwebsockets "
+        "hands frames over in parts, which libocpp joins.",
     };
     if (version == "2.1") {
         notes.push_back(
@@ -118,10 +129,9 @@ std::vector<std::string> version_notes(const std::string& version) {
             "(ocpp::MessageTypeId). NotifyPeriodicEventStream (a SEND) is refused with exit 5; a frame of type 5 or 6 "
             "is reported as protocol-error and not answered.");
         notes.push_back(
-            "libocpp's ocpp::v2::MessageType has no ReportDERControl, GetCertificateChainStatus or "
-            "NotifyWebPaymentStarted although their structs exist: its MessageQueue cannot send them (the result is "
-            "`failed`) and cannot read a received CALL of them (answered NotImplemented). ReportDERControl is declared "
-            "and its failure is a known upstream defect (tests/known-bugs.tsv).");
+            "libocpp's ocpp::v2::MessageType has no GetCertificateChainStatus or NotifyWebPaymentStarted although "
+            "their structs exist: its MessageQueue cannot send them (the result is `failed`) and cannot read a "
+            "received CALL of them (answered NotImplemented), so they are not declared.");
         notes.push_back(
             "OCPP 2.0.1 and 2.1 share libocpp's ocpp::v2 types, which libocpp generates from the OCPP 2.1 schemas; "
             "2.1 adds the messages of ocpp::v21.");
@@ -137,6 +147,7 @@ ojson capabilities() {
         client["supported"] = true;
         client["sends"] = actions.sends;
         client["handles"] = actions.handles;
+        client["reconnect"] = true;
         ojson server = ojson::object();
         server["supported"] = false;
         server["sends"] = ojson::array();
@@ -148,6 +159,7 @@ ojson capabilities() {
         features["callResultError"] = false;
         features["fixtureCallErrors"] = true;
         features["messageIds"] = true;
+        features["largeMessages"] = true;
         v["client"] = client;
         v["server"] = server;
         v["features"] = features;

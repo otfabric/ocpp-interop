@@ -150,6 +150,7 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 		server.WithMetrics(&metrics{t: tr}),
 		server.WithResponseTimeout(time.Hour), // every call has the deadline of its --timeout-ms
 		server.WithLogger(logger()),
+		server.WithMaxMessageSize(maxMessageSize),
 		server.WithSessionHandler(
 			func(s *server.Session) {
 				announce(ocpp.ConnInfo{StationID: s.ID(), Version: s.Version(), Role: ocpp.CSMS, SessionID: s.SessionID(),

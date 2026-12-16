@@ -18,6 +18,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
+
+	types16 "github.com/lorenzodonini/ocpp-go/ocpp1.6/types"
+	types201 "github.com/lorenzodonini/ocpp-go/ocpp2.0.1/types"
 )
 
 // Set at build time (-ldflags -X).
@@ -30,7 +34,7 @@ var (
 const (
 	adapterName     = "lorenzodonini"
 	schemaVersion   = "1.0"
-	contractVersion = "0.6"
+	contractVersion = "0.9"
 	readyFile       = "/run/ocpp-interop/ready"
 	controlSocket   = "/run/ocpp-interop/control.sock"
 )
@@ -45,7 +49,7 @@ const usage = `usage:
                       [--security-profile N] [--tls-dir DIR] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client run --version V --url URL [--station ID] [--fixture PATH] [--security-profile N]
                       [--tls-dir DIR] [--compression] [--connect-timeout-ms N] [--timeout-ms N] [--hold-ms N]
-                      [--ready-file PATH] [--control-socket PATH]
+                      [--reconnect] [--ready-file PATH] [--control-socket PATH]
   ocpp-interop client <Action> --version V --url URL [--station ID] [--fixture PATH] [--payload JSON]
                       [--security-profile N] [--tls-dir DIR] [--compression] [--connect-timeout-ms N]
                       [--timeout-ms N]
@@ -83,7 +87,7 @@ type flagSet struct {
 }
 
 // switches are the flags without a value (docs/CONTAINER_CONTRACT.md, Commands).
-var switches = map[string]bool{"compression": true}
+var switches = map[string]bool{"compression": true, "reconnect": true}
 
 func parseFlags(args []string, known ...string) (*flagSet, error) {
 	allowed := map[string]bool{}
@@ -208,8 +212,20 @@ func fixtureOf(f *flagSet, version string) (*fixture, error) {
 
 func main() {
 	setupLogging()
+	setupDateTimes()
 	code := run(os.Args[1:])
 	os.Exit(code)
+}
+
+// setupDateTimes makes ocpp-go write date-times with the fraction of a second
+// they carry. ocpp-go writes every DateTime with the package variable
+// DateTimeFormat of ocpp1.6/types and ocpp2.0.1/types, time.RFC3339 by
+// default, which drops the fraction: a sample's 10:00:00.123Z would go out
+// as 10:00:00Z. time.RFC3339Nano keeps it, and still writes a whole second
+// without one. Set once, before any message is written.
+func setupDateTimes() {
+	types16.DateTimeFormat = time.RFC3339Nano
+	types201.DateTimeFormat = time.RFC3339Nano
 }
 
 func run(args []string) int {
@@ -390,10 +406,23 @@ func versionCapabilities(version string) *object {
 			"The station offers it with --compression (gorilla's Dialer.EnableCompression, set through " +
 			"ws.Client.AddOption), but ws.Client does not expose whether it was negotiated (connection-opened has " +
 			"compression null).",
+		"Duplicate identities: reject-new. ocpp-go's ws.Server.wsHandler (ws/websocket.go) upgrades a connection " +
+			"whose identity already has an open one and closes it at once with 1008 (\"a connection with this ID " +
+			"already exists\"); the open one keeps serving. The connection check runs before, so the refused " +
+			"connection gets no event.",
+		"Reconnect: ocpp-go's ws.Client re-dials by itself after a lost connection (Client.handleReconnection, " +
+			"ws/websocket.go) with the adapter's back-off: a first wait of 5 s plus 0 to 5 s, doubled plus 0 to 5 s " +
+			"after each of the first 3 failed attempts, then kept (at most 115 s; ocpp-go's defaults reach 305 s). client run --reconnect keeps the process and reports each " +
+			"connection; without it the station reports the loss and exits 1. A lost connection without a close is " +
+			"noticed when no pong comes within ocpp-go's PongWait (60 s; pings every 54 s).",
+		"Large messages: ocpp-go sets no read limit on gorilla/websocket's connections (no SetReadLimit in its ws " +
+			"package), so both roles read messages of any size.",
 	}
 	return newObject().
-		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles)).
-		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles)).
+		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles).
+			set("reconnect", true)).
+		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles).
+			set("duplicateIdentity", "reject-new")).
 		set("features", newObject().
 			set("securityProfiles", []int{0, 1, 2, 3}).
 			set("compression", false).

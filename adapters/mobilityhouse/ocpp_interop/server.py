@@ -23,6 +23,9 @@ from .endpoint import make_endpoint_class
 from .tls import compression_negotiated, peer_common_name
 
 SUBPROTOCOLS = {"1.6": "ocpp1.6", "2.0.1": "ocpp2.0.1", "2.1": "ocpp2.1"}
+# The largest message either end receives: websockets' max_size, explicit
+# (it is also websockets' default). The contract wants at least 128 KiB.
+MAX_MESSAGE_SIZE = 2**20
 
 
 def station_of(path: str) -> str:
@@ -50,6 +53,9 @@ async def run(version, fixture, bind_address, port, security_profile, ssl_contex
               control_path) -> int:
     endpoint_class = make_endpoint_class(version)
     subprotocol = SUBPROTOCOLS[version]
+    # station -> the endpoints of its open connections, oldest first. A second
+    # connection under an identity does not close the first: both stay open
+    # and answer, and `call` sends on the newest open one.
     sessions = {}
     stop = asyncio.Event()
 
@@ -64,7 +70,9 @@ async def run(version, fixture, bind_address, port, security_profile, ssl_contex
             output.event("connection-rejected", station, reason="authentication", remote=remote_of(connection))
             return connection.respond(HTTPStatus.UNAUTHORIZED, "Unauthorized\n")
         if security_profile in (1, 2):
-            given = credentials(request.headers.get("Authorization"))
+            # More than one Authorization header is no credentials.
+            headers = request.headers.get_all("Authorization")
+            given = credentials(headers[0]) if len(headers) == 1 else None
             if given != (station, fixture.stations[station]["password"]):
                 output.event("connection-rejected", station, reason="authentication", remote=remote_of(connection))
                 response = connection.respond(HTTPStatus.UNAUTHORIZED, "Unauthorized\n")
@@ -81,7 +89,7 @@ async def run(version, fixture, bind_address, port, security_profile, ssl_contex
     async def handler(connection):
         station = station_of(connection.request.path)
         endpoint = endpoint_class(station, connection, fixture, "csms")
-        sessions[station] = endpoint
+        sessions.setdefault(station, []).append(endpoint)
         output.event("connection-opened", station, subprotocol=connection.subprotocol, remote=remote_of(connection),
                      compression=compression_negotiated(connection))
         try:
@@ -91,12 +99,18 @@ async def run(version, fixture, bind_address, port, security_profile, ssl_contex
         finally:
             if not endpoint.closed.done():
                 endpoint.closed.set_result(True)
-            if sessions.get(station) is endpoint:
-                del sessions[station]
+            # Only this connection's own entry: the cleanup of one connection
+            # never removes another of the same identity.
+            open_endpoints = [e for e in sessions.get(station, []) if e is not endpoint]
+            if open_endpoints:
+                sessions[station] = open_endpoints
+            else:
+                sessions.pop(station, None)
             output.event("connection-closed", station, code=connection.close_code, reason=connection.close_reason)
 
     def find(station):
-        return sessions.get(station) if station else None
+        open_endpoints = sessions.get(station) if station else None
+        return open_endpoints[-1] if open_endpoints else None
 
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -107,7 +121,7 @@ async def run(version, fixture, bind_address, port, security_profile, ssl_contex
         # is accepted whenever a station offers it.
         server = await serve(handler, bind_address, port, subprotocols=[Subprotocol(subprotocol)],
                              process_request=process_request, server_header=f"ocpp-interop-{ADAPTER}",
-                             ssl=ssl_context, compression="deflate")
+                             ssl=ssl_context, compression="deflate", max_size=MAX_MESSAGE_SIZE)
     except OSError as e:
         print(f"server: cannot listen on {bind_address}:{port}: {e}", file=sys.stderr)
         return 3
