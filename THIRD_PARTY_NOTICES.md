@@ -156,13 +156,13 @@ and are not in the binary.
 
 | Component | Version | Licence | Source |
 |---|---|---|---|
-| hupe1980/ocpp-kit | 0.9.0 | MIT OR Apache-2.0 | https://github.com/hupe1980/ocpp-kit |
+| hupe1980/ocpp-kit | 0.11.0 | MIT OR Apache-2.0 | https://github.com/hupe1980/ocpp-kit |
 | tokio | 1.54.1 | MIT | https://github.com/tokio-rs/tokio |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls |
-| ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
+| aws-lc-rs, aws-lc-sys (AWS-LC, the crypto provider of rustls) | 1.20.0, 0.48.0 | ISC AND (Apache-2.0 OR ISC); aws-lc-sys also Apache-2.0, MIT and BSD-3-Clause parts | https://github.com/aws/aws-lc-rs |
 | rustls-webpki, untrusted | 0.103.16, 0.9.0 | ISC | https://github.com/rustls/webpki |
 | webpki-roots | 1.0.11 | CDLA-Permissive-2.0 | https://github.com/rustls/webpki-roots |
-| serde, serde_json | 1.0.229, 1.0.154 | MIT OR Apache-2.0 | https://github.com/serde-rs |
+| serde, serde_json | 1.0.229, 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs |
 | jsonschema | 0.33.0 | MIT | https://github.com/Stranger6667/jsonschema |
 | regex, aho-corasick, memchr | 1.13.1, 1.1.5, 2.8.3 | MIT OR Apache-2.0; Unlicense OR MIT | https://github.com/rust-lang/regex |
 | x509-parser, der-parser | 0.17.0, 10.0.0 | MIT OR Apache-2.0 | https://github.com/rusticata/x509-parser |

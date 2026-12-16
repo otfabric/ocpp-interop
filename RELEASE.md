@@ -48,8 +48,9 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ### Changed
 
-- **Upstreams:** EVerest everest-core 2026.10.1, The Mobility House ocpp 2.2.0, ocpp-kit 0.9.0, seanlee0923/ocpp v0.9.1; base images debian:trixie-slim and rust:1.99.1-slim-trixie at their current digests.
+- **Upstreams:** EVerest everest-core 2026.10.1, The Mobility House ocpp 2.2.0, ocpp-kit 0.11.0, seanlee0923/ocpp v0.9.1; base images debian:trixie-slim and rust:1.99.1-slim-trixie at their current digests.
 - **Engineering policy:** otfabric/engineering policy 1.11.
+- `ocppkit`: ocpp-kit 0.11.0 (was 0.9.0). Its TLS now uses the aws-lc-rs provider instead of ring (0.10.0); the adapter needs Rust 1.87. Five known bugs are fixed upstream and their entries removed: the station takes an unoffered permessage-deflate (hupe1980/ocpp-kit#14, #79), DataTransfer `"data": null` dropped in both roles (hupe1980/ocpp-kit#16, #96), the CSMS upgrades HTTP/1.0 and keys that are not 16 bytes, and a CALL without payload answered with id "-1" (hupe1980/ocpp-kit#20, #117). The TLS_RSA suites of A00.FR.318 stay a known bug (#70): rustls has no RSA key exchange.
 - **Container contract 0.9:** concurrent `call`s, timeouts and late answers; `client run --reconnect` (`client.reconnect`); `server.duplicateIdentity`; `largeMessages`; a CALLERROR passes through `call` as the peer sent it; a lost or offline CALL is reported within `--timeout-ms` (docs/CONTAINER_CONTRACT.md).
 - **TLS cipher suites:** the adapters that build their own TLS server (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime) offer the two TLS_RSA AES-GCM suites that OCPP 2.x requires of a CSMS (A00.FR.318), which their platforms leave out by default.
 - `mobilityhouse` CSMS: two `Authorization` headers are refused with HTTP 401 and `connection-rejected` (was HTTP 500 with no event).

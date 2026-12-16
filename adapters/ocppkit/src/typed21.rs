@@ -3,7 +3,7 @@
 //! decodes the response into its type and, when that fails, answers it with a
 //! CALLRESULTERROR (Part 4 4.2.3). One arm per variant of ocpp-kit's
 //! v2_1::CsRequest and v2_1::CsmsRequest; the SEND NotifyPeriodicEventStream
-//! goes through call_raw. Generated from ocpp-kit 0.9.0; do not edit by hand.
+//! goes through call_raw. Generated from ocpp-kit 0.11.0; do not edit by hand.
 
 use ocpp_kit::engine::{CallFailure, CallOptions};
 use ocpp_kit::transport::Handle;

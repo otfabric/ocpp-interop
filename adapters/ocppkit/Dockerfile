@@ -27,11 +27,11 @@ ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b048
 # ---------------------------------------------------------------------------
 FROM ${BASE_REGISTRY}/rust:1.99.1-slim-trixie@${RUST_DIGEST} AS build
 
-# The release pin: ocpp-kit 0.9.0 from crates.io and the commit of its tag
-# v0.9.0. A candidate build ("make candidate-ocppkit CANDIDATE_VERSION=...
+# The release pin: ocpp-kit 0.11.0 from crates.io and the commit of its tag
+# v0.11.0. A candidate build ("make candidate-ocppkit CANDIDATE_VERSION=...
 # CANDIDATE_SHA=...") overrides both.
-ARG UPSTREAM_VERSION=0.9.0
-ARG UPSTREAM_SHA=83baa6d67dbbbf879353ce4cda95b55881d23a0b
+ARG UPSTREAM_VERSION=0.11.0
+ARG UPSTREAM_SHA=966593a56d6537221c205a07690c14492ffa5342
 ARG ADAPTER_VERSION=dev
 
 ENV CARGO_TERM_COLOR=never CARGO_NET_RETRY=5
