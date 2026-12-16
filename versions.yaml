@@ -180,12 +180,12 @@ implementations:
     upstream: "hupe1980/ocpp-kit"
     repository: "https://github.com/hupe1980/ocpp-kit"
     crate: "ocpp-kit"
-    artifact: "crates:ocpp-kit@0.9.0"   # from crates.io; the crate is the tree of git tag v0.9.0 (.cargo_vcs_info.json)
-    version: "0.9.0"             # 2026-11-28, crates.io (git tag v0.9.0)
-    revision: "83baa6d67dbbbf879353ce4cda95b55881d23a0b"
+    artifact: "crates:ocpp-kit@0.11.0"   # from crates.io; the crate is the tree of git tag v0.11.0 (.cargo_vcs_info.json)
+    version: "0.11.0"            # 2026-12-16, crates.io (git tag v0.11.0)
+    revision: "966593a56d6537221c205a07690c14492ffa5342"
     lock: "adapters/ocppkit/Cargo.lock"   # every crate by version and checksum
     transport: "its own RFC 6455 WebSocket and RFC 7692 compression, rustls"
-    latest: "0.9.0"
+    latest: "0.11.0"
     license: "MIT OR Apache-2.0"
     language: "Rust"
     independent_engine: true     # its own codec, engine and WebSocket; no code of go-ocpp
