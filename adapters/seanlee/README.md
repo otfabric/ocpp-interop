@@ -7,13 +7,13 @@ OCPP 1.6J, 2.0.1 and 2.1 reference CSMS and station built on
 | | |
 |---|---|
 | Upstream | seanlee0923/ocpp (Go): its own OCPP-J framing (package `protocol`), message types and validation code generated from the OCA JSON schemas (`v16`, `v201`, `v21`), the CSMS (`csms`) and the station (`station`) |
-| Version | v0.9.1, released 2026-12-14 (git tag `v0.9.1`, commit `b0c81e2e7191e157f163e5f0790083bfc2b2a65d`), the Go module `github.com/seanlee0923/ocpp@v0.9.1` |
+| Version | v0.11.1, released 2026-12-19 (git tag `v0.11.1`, commit `4157743d56d3d74167b27a09b8fd84b647f553da`), the Go module `github.com/seanlee0923/ocpp@v0.11.1` |
 | Independence | Its own engine; the message types are generated from the OCA schemas by its own generator ([seanlee0923/ocpp-schema-gen](https://github.com/seanlee0923/ocpp-schema-gen)). No code of another reference here |
 | Transport | [gorilla/websocket](https://github.com/gorilla/websocket) 1.5.3 |
 | Other modules in the binary | google/uuid 1.6.0 (message ids). These are the versions seanlee0923/ocpp's go.mod requires |
 | Licences | seanlee0923/ocpp MIT; gorilla/websocket BSD-2-Clause; google/uuid and the Go standard library BSD-3-Clause |
 | Base images | `golang:1.27.2-trixie` (build), `debian:trixie-slim` (runtime), pinned by digest in the [Dockerfile](Dockerfile) |
-| OCPP | 1.6J (with the Security Whitepaper messages), 2.0.1 and 2.1, both roles, security profiles 0 to 3. No compression, no SEND from either role, no CALLRESULTERROR sent (see below) |
+| OCPP | 1.6J (with the Security Whitepaper messages), 2.0.1 and 2.1, both roles, security profiles 0 to 3. The CSMS accepts compression in 2.x, the station cannot offer it; no SEND from either role (see below) |
 
 The adapter code is MIT. `/licenses` in the image holds the licence files of
 every module in the binary (listed in `/licenses/BUNDLED-MODULES.txt`), Go's
@@ -52,7 +52,7 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
   `protocol.DecodePayload`, as the library's handlers do. The request a
   result document and `call-sent` report is the one `csms.Call` and
   `station.Call` send, `json.Marshal` of the decoded request: a member the
-  type omits (a null `data`, an empty array) is not in it.
+  type omits (a null `data`) is not in it.
 - **`server`**: `csms.Server` (an `http.Handler`) for the one version of
   `--version`, served by the adapter's `http.Server` (TLS for profiles 2 and
   3). `csms.SecurityConfig` has the profile and an `Authenticator` that
@@ -80,7 +80,7 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
 ## Identities, reconnection and message sizes (contract 0.9)
 
 - **Duplicate identities: `reject-new`.** `csms.Server.reserveIdentity`
-  ([csms/server.go](https://github.com/seanlee0923/ocpp/blob/b0c81e2e7191e157f163e5f0790083bfc2b2a65d/csms/server.go#L599-L640))
+  ([csms/server.go](https://github.com/seanlee0923/ocpp/blob/4157743d56d3d74167b27a09b8fd84b647f553da/csms/server.go#L624-L686))
   refuses a connection under an identity that has one open with HTTP 409
   when `csms.Config.OnDuplicateSession` is not set (`RejectNewSession`),
   and the adapter does not set it. Authentication runs before, so a wrong
@@ -89,7 +89,7 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
 - **Reconnect.** `client run --reconnect` sets
   `station.Config.ReconnectPolicy` to `&station.ReconnectPolicy{}`, whose
   defaults
-  ([station/station.go](https://github.com/seanlee0923/ocpp/blob/b0c81e2e7191e157f163e5f0790083bfc2b2a65d/station/station.go#L110-L176))
+  ([station/station.go](https://github.com/seanlee0923/ocpp/blob/4157743d56d3d74167b27a09b8fd84b647f553da/station/station.go#L111-L174))
   wait 1 s plus 0 to 1 s before a re-dial, doubling per further failed
   attempt up to 60 s. Each connection reports `connection-opened` and
   `connection-closed`, and each failed re-dial (`OnConnectError`)
@@ -100,14 +100,26 @@ docker run --rm -p 127.0.0.1:9000:9000 ghcr.io/otfabric/ocpp-interop-seanlee:dev
 
 ## What it cannot do
 
-- **Compression**: neither role negotiates permessage-deflate;
-  `client --compression` exits 5.
+- **Compression**: since v0.11.0 the CSMS accepts permessage-deflate in
+  OCPP 2.0.1 and 2.1 (not in 1.6) when a station offers it. The station
+  cannot offer it: `client --compression` exits 5, and `compression`, which
+  needs both roles, is `false`. The library does not say what it
+  negotiated: the server's `connection-opened` has `compression` `null` when
+  a 2.x station offered it.
 - **SEND**: the CSMS takes the OCPP 2.1 SEND NotifyPeriodicEventStream
   (`csms.HandleSend`), but neither role can send one, and the station
   ignores one it receives. `send` is `false`.
 - **CALLRESULTERROR**: the library takes one (`OnCallResultError`, since
-  v0.5.0) but never sends one: a CALLRESULT that fails validation is refused
-  to the caller only. `callResultError` is `false`.
+  v0.5.0) and since v0.11.0 answers an invalid CALLRESULT with one. The
+  contract's `callResultError` also asks for the other half: an endpoint
+  that sends the invalid answer of the fixture's `invalidAnswers`. The
+  library's handlers (`csms.Handle`, `station.Handle`) validate every
+  confirmation before they send it, so the adapter refuses such a fixture
+  (exit 5) and `callResultError` is `false`.
+- **A frame whose message id cannot be read** (not JSON, not an array)
+  closes the connection with 1002, the library's default
+  (`IgnoreInvalidMessages` is not set); a CALL that is not valid but has a
+  readable id is answered with a CALLERROR (since v0.10.0).
 - **An unknown identity** is refused with HTTP 401 (403 at profile 3), not
   the 404 the contract asks for; the event has the right reason.
 - **`--station ""`**: `station.Config` requires an identity and appends it

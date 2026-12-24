@@ -75,6 +75,19 @@ func offers(values []string, subprotocol string) bool {
 	return false
 }
 
+// offersDeflate reports whether the opening handshake offers permessage-deflate.
+func offersDeflate(values []string) bool {
+	for _, v := range values {
+		for _, extension := range strings.Split(v, ",") {
+			name, _, _ := strings.Cut(extension, ";")
+			if strings.EqualFold(strings.TrimSpace(name), "permessage-deflate") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func offeredList(values []string) []string {
 	out := []string{}
 	for _, v := range values {
@@ -113,6 +126,7 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 
 	var mu sync.Mutex
 	remotes := map[string]string{} // station -> the remote address of its last handshake
+	deflate := map[string]bool{}   // station -> that handshake offered permessage-deflate
 	open := map[*csms.Session]bool{}
 
 	// The handlers are the router's, shared by every session: a middleware
@@ -182,12 +196,18 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 		},
 		OnConnect: func(s *csms.Session) {
 			mu.Lock()
-			remote := remotes[s.Identity()]
+			remote, offered := remotes[s.Identity()], deflate[s.Identity()]
 			open[s] = true
 			mu.Unlock()
-			// The library's upgrader does not negotiate permessage-deflate.
+			// The library accepts permessage-deflate on 2.0.1 and 2.1 when the
+			// station offers it (csms.Config.DisableCompression), and does not
+			// say whether it did: null when it may have.
+			var compression any = false
+			if offered && version != "1.6" {
+				compression = nil
+			}
 			event("connection-opened", s.Identity(), "subprotocol", string(s.Version()), "remote", nullable(remote),
-				"compression", false)
+				"compression", compression)
 		},
 		OnDisconnect: func(s *csms.Session, err error) {
 			mu.Lock()
@@ -213,7 +233,7 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 		path := strings.TrimRight(r.URL.Path, "/")
 		id := path[strings.LastIndex(path, "/")+1:]
 		mu.Lock()
-		remotes[id] = r.RemoteAddr
+		remotes[id], deflate[id] = r.RemoteAddr, offersDeflate(r.Header.Values("Sec-WebSocket-Extensions"))
 		mu.Unlock()
 		inner := r.Clone(r.Context())
 		inner.URL.Path, inner.URL.RawPath = "/"+id, ""

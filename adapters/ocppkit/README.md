@@ -10,10 +10,10 @@ first with a Local Controller (`local-controller`, contract 0.8).
 | | |
 |---|---|
 | Upstream | hupe1980/ocpp-kit (Rust): its own codec (typed messages generated from the OCA JSON schemas), sans-I/O protocol engine, RFC 6455 WebSocket and RFC 7692 compression, and the `transport::Station` and `transport::Csms` roles |
-| Version | 0.9.0, released 2026-11-28 on crates.io (git tag `v0.9.0`, commit `83baa6d67dbbbf879353ce4cda95b55881d23a0b`) |
-| Independence | Its own engine and WebSocket; written from the OCPP documents its [SPEC_EDITIONS.md](https://github.com/hupe1980/ocpp-kit/blob/83baa6d67dbbbf879353ce4cda95b55881d23a0b/SPEC_EDITIONS.md) lists. No code of another reference here |
-| Transport | ocpp-kit's own WebSocket over tokio, TLS with rustls 0.23 (ring) |
-| Other crates in the binary | tokio, rustls with ring and webpki-roots, serde and serde_json, and, for the adapter, jsonschema (the fixture schema), regex and x509-parser (the CommonName of a client certificate). `/licenses/BUNDLED-CRATES.txt` lists all of them |
+| Version | 0.13.0, released 2026-12-18 on crates.io (git tag `v0.13.0`, commit `ea6b9581d8de6864db10e96db5d840acb0eef65a`) |
+| Independence | Its own engine and WebSocket; written from the OCPP documents its [SPEC_EDITIONS.md](https://github.com/hupe1980/ocpp-kit/blob/ea6b9581d8de6864db10e96db5d840acb0eef65a/SPEC_EDITIONS.md) lists. No code of another reference here |
+| Transport | ocpp-kit's own WebSocket over tokio, TLS with rustls 0.23 (aws-lc-rs, from ocpp-kit 0.10) |
+| Other crates in the binary | tokio, rustls with aws-lc-rs and webpki-roots, serde and serde_json, and, for the adapter, jsonschema (the fixture schema), regex and x509-parser (the CommonName of a client certificate). `/licenses/BUNDLED-CRATES.txt` lists all of them |
 | Licences | ocpp-kit MIT OR Apache-2.0; the other crates MIT, Apache-2.0, ISC, BSD-3-Clause, Unicode-3.0, Zlib or CDLA-Permissive-2.0 (webpki-roots), each as its Cargo.toml declares |
 | Base images | `rust:1.99.1-slim-trixie` (build), `debian:trixie-slim` (runtime), pinned by digest in the [Dockerfile](Dockerfile) |
 | OCPP | 1.6J, 2.0.1 and 2.1, both roles. CSMS: security profiles 0 to 3; station: 0 to 3 in 1.6, 1 to 3 in 2.x (see below). Compression in both roles; in 2.1 SEND and CALLRESULTERROR |
@@ -26,7 +26,7 @@ vendors are used to generate its code; they are not in the binary.
 
 ## Build
 
-[Cargo.toml](Cargo.toml) requires exactly ocpp-kit 0.9.0, and
+[Cargo.toml](Cargo.toml) requires exactly ocpp-kit 0.13.0, and
 [Cargo.lock](Cargo.lock) pins every crate by version and checksum. A release
 build runs `cargo fetch --locked` and checks that the commit `cargo publish`
 recorded in the crate (`.cargo_vcs_info.json`) is `UPSTREAM_SHA`, then

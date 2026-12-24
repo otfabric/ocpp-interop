@@ -180,12 +180,12 @@ implementations:
     upstream: "hupe1980/ocpp-kit"
     repository: "https://github.com/hupe1980/ocpp-kit"
     crate: "ocpp-kit"
-    artifact: "crates:ocpp-kit@0.9.0"   # from crates.io; the crate is the tree of git tag v0.9.0 (.cargo_vcs_info.json)
-    version: "0.9.0"             # 2026-11-28, crates.io (git tag v0.9.0)
-    revision: "83baa6d67dbbbf879353ce4cda95b55881d23a0b"
+    artifact: "crates:ocpp-kit@0.13.0"   # from crates.io; the crate is the tree of git tag v0.13.0 (.cargo_vcs_info.json)
+    version: "0.13.0"            # 2026-12-18, crates.io (git tag v0.13.0)
+    revision: "ea6b9581d8de6864db10e96db5d840acb0eef65a"
     lock: "adapters/ocppkit/Cargo.lock"   # every crate by version and checksum
     transport: "its own RFC 6455 WebSocket and RFC 7692 compression, rustls"
-    latest: "0.9.0"
+    latest: "0.13.0"
     license: "MIT OR Apache-2.0"
     language: "Rust"
     independent_engine: true     # its own codec, engine and WebSocket; no code of go-ocpp
@@ -206,12 +206,12 @@ implementations:
     upstream: "seanlee0923/ocpp"
     repository: "https://github.com/seanlee0923/ocpp"
     module: "github.com/seanlee0923/ocpp"
-    artifact: "go:github.com/seanlee0923/ocpp@v0.9.1"   # from proxy.golang.org; the module is the tree of the tag
-    version: "v0.9.1"            # 2026-12-14, git tag (the Go module version)
-    revision: "b0c81e2e7191e157f163e5f0790083bfc2b2a65d"
+    artifact: "go:github.com/seanlee0923/ocpp@v0.11.1"   # from proxy.golang.org; the module is the tree of the tag
+    version: "v0.11.1"           # 2026-12-19, git tag (the Go module version)
+    revision: "4157743d56d3d74167b27a09b8fd84b647f553da"
     lock: "adapters/seanlee/go.mod"   # with go.sum: every module by version and checksum
     transport: "gorilla/websocket 1.5.3"
-    latest: "v0.9.1"
+    latest: "v0.11.1"
     license: "MIT"
     language: "Go"
     independent_engine: true     # its own framing, routing and generated types; no code of go-ocpp
@@ -221,10 +221,11 @@ implementations:
     note: >-
       A Go library with a CSMS (package csms) and a station (package
       station), message types and validation generated from the OCA JSON
-      schemas, security profiles 0 to 3. No compression; it takes a
-      CALLRESULTERROR but never sends one, and its CSMS takes OCPP 2.1 SENDs
-      but neither role sends one. OCPP 1.6 with the Security Whitepaper
-      messages (since v0.7.0).
+      schemas, security profiles 0 to 3. Its CSMS accepts compression in
+      2.0.1 and 2.1 (since v0.11.0), its station cannot offer it; it answers
+      an invalid CALLRESULT with a CALLRESULTERROR, but cannot send an
+      invalid one; its CSMS takes OCPP 2.1 SENDs but neither role sends one.
+      OCPP 1.6 with the Security Whitepaper messages (since v0.7.0).
 
 # OT Fabric's own stacks. Not independent implementations, not in a release of
 # this repository or its manifest.json: see own/<library>/README.md.
@@ -263,7 +264,7 @@ base_images:
     used_by: [lorenzodonini, cbsigma, seanlee, otfabric]   # build stage only
   debian:
     image: "docker.io/library/debian:trixie-slim"
-    digest: "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+    digest: "sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
     used_by: [lorenzodonini, everest, cbsigma, ocppkit, seanlee, otfabric]   # everest: build stage and runtime
   rust:
     image: "docker.io/library/rust:1.99.1-slim-trixie"

@@ -43,13 +43,19 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ## v0.11.0
 
-**Date:** 2026-12-15
+**Date:** 2026-12-24
 **Previous release:** v0.10.4
 
 ### Changed
 
-- **Upstreams:** EVerest everest-core 2026.10.1, The Mobility House ocpp 2.2.0, ocpp-kit 0.9.0, seanlee0923/ocpp v0.9.1; base images debian:trixie-slim and rust:1.99.1-slim-trixie at their current digests.
+- **Upstreams:** EVerest everest-core 2026.10.1, The Mobility House ocpp 2.2.0, ocpp-kit 0.13.0, seanlee0923/ocpp v0.11.1; base images debian:trixie-slim and rust:1.99.1-slim-trixie at their current digests.
 - **Engineering policy:** otfabric/engineering policy 1.11.
+- `ocppkit`: ocpp-kit 0.13.0. TLS uses the aws-lc-rs provider instead of ring and offers X25519MLKEM768 first; the adapter needs Rust 1.87. Fixed upstream since 0.9.0, their known-bug entries removed: the station took an unoffered permessage-deflate (hupe1980/ocpp-kit#14, #79); DataTransfer `"data": null` was dropped in both roles (hupe1980/ocpp-kit#16, #96); the CSMS upgraded HTTP/1.0 requests and keys that are not 16 bytes, and a CALL without payload was answered with id "-1" (hupe1980/ocpp-kit#20, #117). The TLS_RSA suites of A00.FR.318 stay a known bug (#70): rustls has no RSA key exchange.
+- `seanlee`: seanlee0923/ocpp v0.11.1.
+  - Its CSMS now accepts permessage-deflate in 2.0.1 and 2.1, so the server's `connection-opened` has `compression` `null` when a 2.x station offered it (the library does not say what it negotiated). The feature `compression` stays `false`: the station cannot offer it.
+  - It answers an invalid CALLRESULT with a CALLRESULTERROR. The feature `callResultError` stays `false`: its handlers validate every answer, so the adapter cannot send the invalid one of a fixture.
+  - Fixed upstream since v0.9.1, their known-bug entries removed or narrowed: subprotocols on several header lines (seanlee0923/ocpp#44, #52), an upgrade over HTTP/1.0 (seanlee0923/ocpp#45, #53), a subprotocol the station did not offer (seanlee0923/ocpp#46, #54), a CALL that is not valid but has a readable message id (seanlee0923/ocpp#43, #51), special characters in an identity (seanlee0923/ocpp#50, #84) and empty optional arrays in 1.6 (seanlee0923/ocpp#53, #98). A frame whose message id cannot be read still closes the connection (#51), and DataTransfer `"data": null` is still dropped (#97).
+- `own/go-ocpp` (the adapter of OT Fabric's own stack) builds against go-ocpp v0.10.0 (was v0.8.1 in v0.10.4). As before, the `ocpp-interop-otfabric` image is not part of this release (`own/go-ocpp/README.md`); its workflow builds it from the latest go-ocpp release.
 - **Container contract 0.9:** concurrent `call`s, timeouts and late answers; `client run --reconnect` (`client.reconnect`); `server.duplicateIdentity`; `largeMessages`; a CALLERROR passes through `call` as the peer sent it; a lost or offline CALL is reported within `--timeout-ms` (docs/CONTAINER_CONTRACT.md).
 - **TLS cipher suites:** the adapters that build their own TLS server (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime) offer the two TLS_RSA AES-GCM suites that OCPP 2.x requires of a CSMS (A00.FR.318), which their platforms leave out by default.
 - `mobilityhouse` CSMS: two `Authorization` headers are refused with HTTP 401 and `connection-rejected` (was HTTP 500 with no event).
