@@ -55,7 +55,7 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
   - Its CSMS now accepts permessage-deflate in 2.0.1 and 2.1, so the server's `connection-opened` has `compression` `null` when a 2.x station offered it (the library does not say what it negotiated). The feature `compression` stays `false`: the station cannot offer it.
   - It answers an invalid CALLRESULT with a CALLRESULTERROR. The feature `callResultError` stays `false`: its handlers validate every answer, so the adapter cannot send the invalid one of a fixture.
   - Fixed upstream since v0.9.1, their known-bug entries removed or narrowed: subprotocols on several header lines (seanlee0923/ocpp#44, #52), an upgrade over HTTP/1.0 (seanlee0923/ocpp#45, #53), a subprotocol the station did not offer (seanlee0923/ocpp#46, #54), a CALL that is not valid but has a readable message id (seanlee0923/ocpp#43, #51), special characters in an identity (seanlee0923/ocpp#50, #84) and empty optional arrays in 1.6 (seanlee0923/ocpp#53, #98). A frame whose message id cannot be read still closes the connection (#51), and DataTransfer `"data": null` is still dropped (#97).
-- `own/go-ocpp` (the adapter of OT Fabric's own stack) builds against go-ocpp v0.10.0 (was v0.8.1 in v0.10.4). As before, the `ocpp-interop-otfabric` image is not part of this release (`own/go-ocpp/README.md`); its workflow builds it from the latest go-ocpp release.
+- `own/go-ocpp` (the adapter of OT Fabric's own stack) builds against go-ocpp v0.10.0 (was v0.8.1 in v0.10.4). It declares `callTimeoutSeconds` 30, go-ocpp's default response timeout, which is per connection and not per CALL; it had set one hour, so a CALL that timed out held back every later one of its connection. As before, the `ocpp-interop-otfabric` image is not part of this release (`own/go-ocpp/README.md`); its workflow builds it from the latest go-ocpp release.
 - **Container contract 0.9:** concurrent `call`s, timeouts and late answers; `client run --reconnect` (`client.reconnect`); `server.duplicateIdentity`; `largeMessages`; a CALLERROR passes through `call` as the peer sent it; a lost or offline CALL is reported within `--timeout-ms` (docs/CONTAINER_CONTRACT.md).
 - **TLS cipher suites:** the adapters that build their own TLS server (lorenzodonini, cbsigma, seanlee, otfabric, mobilityhouse, chargetime) offer the two TLS_RSA AES-GCM suites that OCPP 2.x requires of a CSMS (A00.FR.318), which their platforms leave out by default.
 - `mobilityhouse` CSMS: two `Authorization` headers are refused with HTTP 401 and `connection-rejected` (was HTTP 500 with no event).
@@ -71,6 +71,7 @@ manual workflow and no releases (`own/go-ocpp/README.md`).
 
 ### Fixed
 
+- Smoke test, error handling: after a CALLRESULT with an array payload that let the CALL time out, the next CALL waits for the role's `callTimeoutSeconds`, as after every other timeout.
 - Sample payloads read from the fixture with jq `@tsv` had their backslashes doubled, so escaped strings reached the peer altered; samples are now read with `join("\t")`.
 - Date-times are compared without trailing zeros of the fraction of a second (`.500Z` and `.5Z` are the same instant).
 - A server that does not answer from the fixture (`fixtureAnswers false`) is given the baseline fixture in the full and enums passes, whose answers it is held to.

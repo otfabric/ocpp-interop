@@ -1095,12 +1095,15 @@ error_steps() {
     else verdict "${id}.callerror-empty" "${label}: a CALLERROR with an empty description and details" "${r:0:240}"; fi
     r=$(dt_call "${c}" "callerror-OTFabricUnknownCode" 10000 "$@")
     log "${CHECK_PREFIX}recorded: ${label}: a CALLERROR code ${V} does not define: $(jq -c '{ok, error: .error.code, code: .callError.code}' <<<"${r}" 2>/dev/null)"
-    want=$(ms_now); r=$(dt_call "${c}" "badresult-1" 5000 "$@"); want=$(( $(ms_now) - want ))
+    local role=server t0; [[ "${label}" == *station* ]] && role=client
+    t0=$(ms_now); r=$(dt_call "${c}" "badresult-1" 5000 "$@"); want=$(( $(ms_now) - t0 ))
     if [[ "${want}" -le 8000 ]]; then
         log "${CHECK_PREFIX}recorded: ${label}: a CALLRESULT whose payload is an array: $(jq -c '{ok, error: .error.code, response}' <<<"${r}" 2>/dev/null | head -c 200)"
     else
         verdict "${id}.bad-result" "${label}: a CALLRESULT whose payload is an array: call returns within its timeout" "${want} ms"
     fi
+    # Where that CALL timed out, the next one waits as after any timeout.
+    jq -e '.error.code == "timeout"' <<<"${r}" >/dev/null 2>&1 && settle_call "${role}" "${t0}"
     dt_call "${c}" "done" 10000 "$@" >/dev/null
 }
 error_checks() {

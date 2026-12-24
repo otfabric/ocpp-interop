@@ -33,8 +33,15 @@ const (
 	adapterName     = "otfabric"
 	schemaVersion   = "1.0"
 	contractVersion = "0.9"
-	readyFile       = "/run/ocpp-interop/ready"
-	controlSocket   = "/run/ocpp-interop/control.sock"
+
+	// callTimeoutSeconds is go-ocpp's response timeout in both roles, its
+	// default (contract 0.9). It is one setting per connection: a CALL whose
+	// --timeout-ms ends earlier returns then, but keeps the connection's one
+	// outstanding CALL until its answer or this timeout (Part 4 §4.1.1).
+	// Above every --timeout-ms of the tests.
+	callTimeoutSeconds = 30
+	readyFile          = "/run/ocpp-interop/ready"
+	controlSocket      = "/run/ocpp-interop/control.sock"
 )
 
 var (
@@ -389,14 +396,17 @@ func versionCapabilities(version string) *object {
 			"connection go-ocpp redials with a wait of 5 s plus 0 to 10 s before the first attempt, doubled for each " +
 			"further attempt up to 5 times (client.Client.backoff). The adapter also sets client.WithPingInterval to " +
 			"10 s (go-ocpp's default is no pings), so that a connection whose packets are dropped is found lost.",
+		"Call timeout: callTimeoutSeconds is go-ocpp's response timeout (client.WithResponseTimeout, " +
+			"server.WithResponseTimeout; its default, 30 s), which it has per connection and not per CALL: --timeout-ms " +
+			"ends the call, but the next CALL goes out only after the answer to the one before or that timeout.",
 		"Large messages: client.WithMaxMessageSize and server.WithMaxMessageSize are 1 MiB (go-ocpp's default is " +
 			"64 KiB).",
 	}
 	return newObject().
 		set("client", newObject().set("supported", true).set("sends", stationSends).set("handles", stationHandles).
-			set("reconnect", true)).
+			set("reconnect", true).set("callTimeoutSeconds", callTimeoutSeconds)).
 		set("server", newObject().set("supported", true).set("sends", csmsSends).set("handles", csmsHandles).
-			set("duplicateIdentity", "replace")).
+			set("duplicateIdentity", "replace").set("callTimeoutSeconds", callTimeoutSeconds)).
 		set("features", newObject().
 			set("securityProfiles", []int{0, 1, 2, 3}).
 			set("compression", true).
