@@ -73,8 +73,10 @@ jobs:
     name: Build, test (${{ matrix.arch }})
     needs: version
     runs-on: ${{ matrix.runner }}
-    # The cross-stack run is about an hour: 33 pairings over three OCPP versions.
-    timeout-minutes: 180
+    # The cross-stack run is about four hours: some 40 pairings over three OCPP
+    # versions, 5 to 6 minutes each with the full and enums fixtures. Below the
+    # 6 hours of a hosted runner.
+    timeout-minutes: 350
     permissions:
       contents: read
       packages: write
