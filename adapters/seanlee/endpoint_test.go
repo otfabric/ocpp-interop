@@ -91,6 +91,25 @@ func TestCallAnsweredReportsWhatIsSent(t *testing.T) {
 	}
 }
 
+// TestOffersDeflate: connection-opened reports compression null, not false,
+// when the station offered permessage-deflate.
+func TestOffersDeflate(t *testing.T) {
+	for _, c := range []struct {
+		values []string
+		want   bool
+	}{
+		{nil, false},
+		{[]string{"permessage-deflate"}, true},
+		{[]string{"x-unknown; a=1, permessage-deflate; client_max_window_bits"}, true},
+		{[]string{"x-unknown", "permessage-deflate"}, true},
+		{[]string{"x-permessage-deflate"}, false},
+	} {
+		if got := offersDeflate(c.values); got != c.want {
+			t.Errorf("offersDeflate(%q) = %v, want %v", c.values, got, c.want)
+		}
+	}
+}
+
 // TestWireIsTheLibrarysEncoding: the request a result document and
 // call-sent report is the one csms.Call and station.Call write, json.Marshal
 // of the decoded request type, not the payload the test asked for.
@@ -102,7 +121,7 @@ func TestWireIsTheLibrarysEncoding(t *testing.T) {
 			request: `{"vendorId":"v","messageId":"Null","data":null}`, want: `{"messageId":"Null","vendorId":"v"}`},
 		{name: "1.6 SendLocalList empty list", version: "1.6", action: "SendLocalList",
 			request: `{"listVersion":3,"updateType":"Full","localAuthorizationList":[]}`,
-			want:    `{"listVersion":3,"updateType":"Full"}`},
+			want:    `{"listVersion":3,"updateType":"Full","localAuthorizationList":[]}`},
 		{name: "1.6 Heartbeat", version: "1.6", action: "Heartbeat", request: `{}`, want: `{}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -203,10 +203,10 @@ func fixtureOf(f *flagSet, version string) (*fixture, error) {
 	if err != nil {
 		return nil, err
 	}
-	// invalidAnswers ask for an invalid CALLRESULT: the library validates
-	// every answer and never sends a CALLRESULTERROR (callResultError false).
+	// invalidAnswers ask for an invalid CALLRESULT: the library's handlers
+	// validate every answer and never send one (callResultError false).
 	if invalid, ok := fx.doc["invalidAnswers"].(map[string]any); ok && len(invalid) > 0 {
-		return nil, unsupportedf("the fixture has invalidAnswers: seanlee0923/ocpp validates every answer and never sends a CALLRESULTERROR")
+		return nil, unsupportedf("the fixture has invalidAnswers: seanlee0923/ocpp validates every answer and cannot send an invalid one")
 	}
 	return fx, nil
 }
@@ -381,7 +381,10 @@ func versionCapabilities(version string) *object {
 		"The server refuses an identity the fixture does not list, wrong Basic credentials and a client certificate " +
 			"of another identity in its Authenticator: HTTP 401 (403 at profile 3), also for an unknown identity (the " +
 			"contract asks for 404). The event has the right reason.",
-		"No compression: neither role negotiates permessage-deflate (client --compression exits 5).",
+		"Compression: the CSMS accepts permessage-deflate in OCPP 2.0.1 and 2.1 (csms.Config.DisableCompression is " +
+			"not set), not in 1.6; the station cannot offer it (client --compression exits 5), so the feature " +
+			"compression is false. connection-opened of the server has compression null when the station offered it " +
+			"in 2.x: the library does not say what it negotiated.",
 		"client --station \"\" exits 5: station.Config requires an identity and appends it to the URL.",
 		"Message ids: the library picks them and gives them neither to a handler nor to the caller (messageIds " +
 			"false; messageId null in the events and result documents).",
@@ -390,8 +393,9 @@ func versionCapabilities(version string) *object {
 		"No protocol-error events: the library shows raw frames (OnFrame) but does not say which inbound frame it " +
 			"could not read, and the adapter does not parse frames itself.",
 		"OCPP 2.1: the CSMS takes the SEND NotifyPeriodicEventStream (csms.HandleSend); neither role can send a SEND. " +
-			"The library takes a CALLRESULTERROR (OnCallResultError) but never sends one: it refuses an invalid " +
-			"CALLRESULT to the caller only (feature send and callResultError false).",
+			"The library answers an invalid CALLRESULT with a CALLRESULTERROR, but its handlers validate every answer, " +
+			"so the adapter cannot send the invalid one of a fixture's invalidAnswers (exit 5; features send and " +
+			"callResultError false).",
 		"Duplicate identities: reject-new. csms.Server.reserveIdentity (csms/server.go) refuses a connection under an " +
 			"identity that has one open with HTTP 409 when no OnDuplicateSession is set (its default " +
 			"RejectNewSession), which the adapter does not set; authentication runs first. The refused handshake gets " +

@@ -21,7 +21,7 @@
 ARG BASE_REGISTRY=docker.io/library
 # debian:trixie-slim, multi-arch index (linux/amd64 and linux/arm64): the
 # build stage and the runtime.
-ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+ARG DEBIAN_DIGEST=sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 # ---------------------------------------------------------------------------
 # Stage 1: toolchain, the pinned sources and libocpp's dependencies

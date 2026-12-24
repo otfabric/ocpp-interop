@@ -103,7 +103,7 @@ declares, except `compression` for chargetime:
 | | mobilityhouse | chargetime | lorenzodonini | everest | citrineos | cbsigma | ocppkit | seanlee |
 |---|---|---|---|---|---|---|---|---|
 | `securityProfiles` | 0, 1, 2, 3 | 0, 1, 2, 3 | 0, 1, 2, 3 | 0, 1, 2, 3 | 0, 1, 2, 3 | 0, 1, 2, 3 | 0, 1, 2, 3; the station 1, 2, 3 (`client.securityProfiles`) | 0, 1, 2, 3 |
-| `compression` | true (1.6, 2.0.1, 2.1) | 2.0.1: true, with known upstream defects in both roles; 1.6: false | false: the CSMS cannot accept it | false: libocpp cannot offer it | true: the CSMS accepts it (no station role) | false: the station cannot offer it | true | false: neither role negotiates it |
+| `compression` | true (1.6, 2.0.1, 2.1) | 2.0.1: true, with known upstream defects in both roles; 1.6: false | false: the CSMS cannot accept it | false: libocpp cannot offer it | true: the CSMS accepts it (no station role) | false: the station cannot offer it | true | false: the station cannot offer it (the CSMS accepts it in 2.x) |
 | `fixtureCallErrors` | true | false | true | true | false | true | true | true |
 | `fixtureAnswers` | (not declared: true) | (true) | (true) | (true) | false | (true) | (true) | (true) |
 | `messageIds` | true | false | true | true | true | true | false | false |

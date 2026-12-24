@@ -89,7 +89,7 @@ func commandClient(args []string) error {
 		}
 	}
 	if f.has("compression") {
-		// station.Config has no way to offer permessage-deflate.
+		// station.Config has no way to offer permessage-deflate (only the CSMS negotiates it).
 		return unsupportedError{"--compression: seanlee0923/ocpp's station cannot offer permessage-deflate"}
 	}
 	if f.has("station") && f.get("station", "") == "" {

@@ -148,7 +148,7 @@ func runServer(version string, fx *fixture, bind string, port, profile int, tlsD
 		server.WithFrameObserver(tr.observe),
 		server.WithCallInterceptor(tr.intercept),
 		server.WithMetrics(&metrics{t: tr}),
-		server.WithResponseTimeout(time.Hour), // every call has the deadline of its --timeout-ms
+		server.WithResponseTimeout(callTimeoutSeconds * time.Second),
 		server.WithLogger(logger()),
 		server.WithMaxMessageSize(maxMessageSize),
 		server.WithSessionHandler(

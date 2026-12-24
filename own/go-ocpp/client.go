@@ -232,7 +232,7 @@ func connectStation(url, station string, e *endpoint, opts connectOptions, conne
 		client.WithHandler(vi.version, e.dispatcher()),
 		client.WithVersions(vi.version),
 		client.WithHandshakeTimeout(connectTimeout),
-		client.WithResponseTimeout(time.Hour), // every call has the deadline of its --timeout-ms
+		client.WithResponseTimeout(callTimeoutSeconds * time.Second),
 		client.WithFrameObserver(e.tracker.observe),
 		client.WithCallInterceptor(e.tracker.intercept),
 		client.WithMetrics(m),
